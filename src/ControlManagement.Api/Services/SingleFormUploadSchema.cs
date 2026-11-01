@@ -1,4 +1,4 @@
-namespace ControlManagement.Api.Services;
+﻿namespace ControlManagement.Api.Services;
 
 // -----------------------------------------------------------------------------
 // Single-Form Upload schema.
@@ -59,7 +59,7 @@ public static class SingleFormUploadSchema
             new BulkColumn[]
             {
                 new("structureNodeReference","structureNodeReference",true, BulkColumnType.Text,160,  "Must match a source-structure nodeReference in this release."),
-                new("classificationCode",    "classificationCode",    false,BulkColumnType.Text,80,   "Optional. Must match an active classification in this release when provided."),
+                new("classificationCode",    "classificationCode",    false,BulkColumnType.Text,400,  "Optional. One or more classification codes, separated by | ; or , (079). Each must match an active classification in this release."),
                 new("statementReference",    "statementReference",    true, BulkColumnType.Text,160,  "Unique within this release."),
                 new("statementTitle",        "statementTitle",        false,BulkColumnType.Text,500),
                 new("statementText",         "statementText",         true, BulkColumnType.Text,4000),

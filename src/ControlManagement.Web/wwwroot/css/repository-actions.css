@@ -1305,6 +1305,108 @@ body.practice-form-open section.panel {
   width: 100%;
 }
 
+/* Searchable Practice picker (Practices - Statement Mapping). Same look as the
+   Add Obligation combo on the Obligation Mapping form. */
+.source-map-practice-label {
+  display: block;
+  margin-bottom: 5px;
+  color: #536077;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.practice-combo {
+  position: relative;
+  width: 100%;
+}
+
+.practice-combo-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid #cfd8e6;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2a44;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.practice-combo-trigger:hover { border-color: #2465ca; background: #f5f9ff; }
+.practice-combo-trigger:focus-visible { outline: 2px solid #2465ca; outline-offset: 1px; }
+.practice-combo-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.practice-combo-trigger i { flex: 0 0 auto; font-size: 10px; transition: transform .15s ease; }
+.practice-combo.is-open .practice-combo-trigger { border-color: #2465ca; }
+.practice-combo.is-open .practice-combo-trigger i { transform: rotate(180deg); }
+
+.practice-combo-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  border: 1px solid #cfd8e6;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(16, 24, 40, .14);
+  overflow: hidden;
+}
+
+.practice-combo-panel[hidden] { display: none; }
+
+.practice-combo-search {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid #e6ebf2;
+  background: #f8fafd;
+  font-size: 13px;
+}
+
+.practice-combo-search:focus { outline: none; background: #fff; }
+
+.practice-combo-options {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.practice-combo-option {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid #f1f4f9;
+  background: #fff;
+  color: #1f2a44;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.practice-combo-option:last-child { border-bottom: 0; }
+.practice-combo-option:hover,
+.practice-combo-option.is-active { background: #eef4fc; }
+.practice-combo-option.is-selected { color: #2465ca; font-weight: 700; }
+
+.practice-combo-empty,
+.practice-combo-more {
+  margin: 0;
+  padding: 10px 12px;
+  color: #667085;
+  font-size: 12px;
+}
+
+.practice-combo-more { border-top: 1px solid #f1f4f9; background: #fbfcfe; }
+
 .control-summary {
   display: flex;
   flex-wrap: wrap;

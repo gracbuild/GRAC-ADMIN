@@ -707,17 +707,30 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
                     var nodeKey = releaseId + "||" + nodeRef.ToLowerInvariant();
                     if (!lookups.NodeIdByKey.ContainsKey(nodeKey))
                         Add("structureNodeReference", "structureNodeReference must exist in the selected release.");
+                    // Scoped to the node, not the release (migration 061): two
+                    // nodes may each carry a '1.a', the same node may not.
                     var stmtRef = V("statementReference") ?? "";
-                    if (!seen.Add(stmtRef)) Add("statementReference", "Duplicate statementReference within this file.");
-                    var stmtKey = releaseId + "||" + stmtRef.ToLowerInvariant();
-                    if (lookups.StatementIdByKey.ContainsKey(stmtKey))
-                        Add("statementReference", "statementReference already exists in this release.");
-                    var classification = V("classificationCode");
-                    if (!string.IsNullOrWhiteSpace(classification))
+                    var stmtNodeKey = releaseId + "||" + nodeRef.ToLowerInvariant()
+                                      + "||" + stmtRef.ToLowerInvariant();
+                    if (!seen.Add(stmtNodeKey))
+                        Add("statementReference", "Duplicate statementReference under this structureNodeReference within this file.");
+                    if (lookups.StatementNodeKeys.Contains(stmtNodeKey))
+                        Add("statementReference", "statementReference already exists under this structureNodeReference.");
+                    // 079: a delimited list, validated per code so one bad
+                    // entry names itself instead of condemning the whole cell.
+                    // A single code is a list of one, so pre-079 files are
+                    // unaffected.  Same splitter as the bulk upload.
+                    var classificationCodes = BulkUploadService.SplitClassificationCodes(V("classificationCode"));
+                    var seenClassification = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var code in classificationCodes)
                     {
-                        var classKey = releaseId + "||" + classification!;
-                        if (!lookups.ClassificationIdByKey.ContainsKey(classKey))
-                            Add("classificationCode", $"classificationCode '{classification}' is not an active classification in this release.");
+                        if (!seenClassification.Add(code))
+                        {
+                            Add("classificationCode", $"classificationCode '{code}' is listed more than once.");
+                            continue;
+                        }
+                        if (!lookups.ClassificationIdByKey.ContainsKey(releaseId + "||" + code))
+                            Add("classificationCode", $"classificationCode '{code}' is not an active classification in this release.");
                     }
                     break;
                 }
@@ -758,8 +771,11 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
                 {
                     var stmtRef = V("statementReference") ?? "";
                     var stmtKey = releaseId + "||" + stmtRef.ToLowerInvariant();
-                    if (!lookups.StatementIdByKey.ContainsKey(stmtKey))
+                    var (stmtFound, stmtAmbiguous) = ResolveStatementRef(stmtKey, lookups);
+                    if (!stmtFound)
                         Add("statementReference", "statementReference must exist in the selected release.");
+                    else if (stmtAmbiguous)
+                        Add("statementReference", $"statementReference '{stmtRef}' is ambiguous — more than one statement in this release carries it, under different source structure nodes. Rename one, or map from the Practices - Statement Mapping screen where the node is visible.");
                     var req = V("requirementCode") ?? "";
                     if (!lookups.RequirementIdByCode.ContainsKey(req))
                         Add("requirementCode", $"requirementCode '{req}' is not an existing active Practice.");
@@ -780,8 +796,11 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
                     if (!string.IsNullOrWhiteSpace(targetStmt))
                     {
                         var stmtKey = releaseId + "||" + targetStmt!.ToLowerInvariant();
-                        if (!lookups.StatementIdByKey.ContainsKey(stmtKey))
+                        var (tgtFound, tgtAmbiguous) = ResolveStatementRef(stmtKey, lookups);
+                        if (!tgtFound)
                             Add("targetStatementReference", "targetStatementReference must exist in the selected (target) release.");
+                        else if (tgtAmbiguous)
+                            Add("targetStatementReference", $"targetStatementReference '{targetStmt}' is ambiguous — more than one statement in this release carries it, under different source structure nodes. Rename one, or map from the Practices - Obligation Mapping screen where the node is visible.");
                     }
                     var uniqueKey = targetReq + "||" + releaseId + "||" + (targetStmt ?? "").ToLowerInvariant() + "||" + name.ToLowerInvariant();
                     if (!seen.Add(uniqueKey)) Add("obligationName", "Duplicate (targetRequirementCode, release, statement, obligation) within this file.");
@@ -795,6 +814,21 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
     {
         if (string.IsNullOrWhiteSpace(name)) return (false, false);
         var count = lookups.ObligationNameCounts.GetValueOrDefault(name.Trim(), 0);
+        return (count >= 1, count > 1);
+    }
+
+    // Resolve a release-level statement key.  Returns (found, ambiguous).
+    //
+    // Before migration 061 a (release, reference) pair identified exactly one
+    // statement and a ContainsKey check was enough.  The reference is only
+    // unique under its source structure node now, so the pair can match
+    // several -- and the mapping forms have no node field to separate them.
+    // Resolving anyway would bind the mapping to whichever statement loaded
+    // last, silently and wrongly, so an ambiguous reference is rejected.
+    private static (bool Found, bool Ambiguous) ResolveStatementRef(string statementKey, DbLookups lookups)
+    {
+        if (string.IsNullOrWhiteSpace(statementKey)) return (false, false);
+        var count = lookups.StatementKeyCounts.GetValueOrDefault(statementKey, 0);
         return (count >= 1, count > 1);
     }
 
@@ -858,20 +892,23 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
                     {
                         var nodeRef = (row["structureNodeReference"] ?? "").Trim().ToLowerInvariant();
                         var nodeId = lookups.NodeIdByKey[releaseId + "||" + nodeRef];
-                        long? classificationId = null;
-                        var classification = row["classificationCode"];
-                        if (!string.IsNullOrWhiteSpace(classification)
-                            && lookups.ClassificationIdByKey.TryGetValue(releaseId + "||" + classification!.Trim(), out var cid))
-                            classificationId = cid;
-                        await Exec(conn, tx, ct,
-                            @"INSERT INTO GRAC_New.framework_statement(release_id,structure_node_id,classification_id,statement_reference,statement_title,statement_text,statement_type,remarks,display_order,status,entered_by,entered_dt)
-                              VALUES(@rel,@node,@class,@ref,@title,@text,@type,@rem,@ord,'Active',@by,SYSUTCDATETIME());
+                        // 079: written to the junction after the insert.
+                        // classification_id is retired -- kept on the table so
+                        // 079 can be rolled back, never written.
+                        var classificationIds = BulkUploadService.SplitClassificationCodes(row["classificationCode"])
+                            .Select(code => lookups.ClassificationIdByKey.TryGetValue(releaseId + "||" + code, out var cid) ? cid : (long?)null)
+                            .Where(cid => cid.HasValue)
+                            .Select(cid => cid!.Value)
+                            .Distinct()
+                            .ToList();
+                        var statementId = await Exec(conn, tx, ct,
+                            @"INSERT INTO GRAC_New.framework_statement(release_id,structure_node_id,statement_reference,statement_title,statement_text,statement_type,remarks,display_order,status,entered_by,entered_dt)
+                              VALUES(@rel,@node,@ref,@title,@text,@type,@rem,@ord,'Active',@by,SYSUTCDATETIME());
                               SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
                             new()
                             {
                                 ["@rel"] = releaseId,
                                 ["@node"] = nodeId,
-                                ["@class"] = (object?)classificationId ?? DBNull.Value,
                                 ["@ref"] = row["statementReference"],
                                 ["@title"] = (object?)row["statementTitle"] ?? DBNull.Value,
                                 ["@text"] = row["statementText"],
@@ -880,6 +917,17 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
                                 ["@ord"] = ParseLongSafe(row["displayOrder"]) ?? 0,
                                 ["@by"] = enteredBy
                             });
+                        foreach (var classificationId in classificationIds)
+                            await Exec(conn, tx, ct,
+                                @"INSERT INTO GRAC_New.framework_statement_classification_map(framework_statement_id,statement_classification_id,status,entered_by,entered_dt)
+                                  VALUES(@stmt,@class,'Active',@by,SYSUTCDATETIME());
+                                  SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
+                                new()
+                                {
+                                    ["@stmt"] = statementId,
+                                    ["@class"] = classificationId,
+                                    ["@by"] = enteredBy
+                                });
                         count++;
                     }
                     break;
@@ -973,6 +1021,10 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
                     foreach (var row in rows)
                     {
                         var stmtRef = (row["statementReference"] ?? "").Trim().ToLowerInvariant();
+                        // Safe despite the release-level key no longer being an
+                        // identity: validation rejects the whole file when a
+                        // reference matches statements under more than one node,
+                        // so anything reaching here resolves to exactly one.
                         var stmtId = lookups.StatementIdByKey[releaseId + "||" + stmtRef];
                         var reqId = lookups.RequirementIdByCode[(row["requirementCode"] ?? "").Trim()];
                         await Exec(conn, tx, ct,
@@ -1155,10 +1207,20 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
         {
             lk.ClassificationIdByKey[r.GetInt64(1) + "||" + r.GetString(2)] = r.GetInt64(0);
         });
-        await Read(@"SELECT fs.framework_statement_id, fs.release_id, fs.statement_reference
-                     FROM GRAC_New.framework_statement fs WHERE fs.status='Active'", r =>
+        // node_reference joins in because (release, node, reference) is a
+        // statement's identity after migration 061.  The release-level key is
+        // still built, but counted rather than trusted -- see
+        // ResolveStatementRef.
+        await Read(@"SELECT fs.framework_statement_id, fs.release_id, fs.statement_reference, n.node_reference
+                     FROM GRAC_New.framework_statement fs
+                     JOIN GRAC_New.source_structure_node n ON n.structure_node_id=fs.structure_node_id
+                     WHERE fs.status='Active'", r =>
         {
-            lk.StatementIdByKey[r.GetInt64(1) + "||" + r.GetString(2).ToLowerInvariant()] = r.GetInt64(0);
+            var key = r.GetInt64(1) + "||" + r.GetString(2).ToLowerInvariant();
+            lk.StatementIdByKey[key] = r.GetInt64(0);
+            lk.StatementKeyCounts[key] = lk.StatementKeyCounts.GetValueOrDefault(key, 0) + 1;
+            lk.StatementNodeKeys.Add(r.GetInt64(1) + "||" + r.GetString(3).ToLowerInvariant()
+                                     + "||" + r.GetString(2).ToLowerInvariant());
         });
         await Read("SELECT requirement_id,requirement_code FROM GRAC_New.requirement WHERE status='Active'", r =>
         {
@@ -1195,7 +1257,18 @@ public sealed class SingleFormUploadService(IConfiguration configuration, ILogge
     {
         public Dictionary<string, long> NodeIdByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, long> ClassificationIdByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
+        // Statement references are unique under their source structure node,
+        // not within the release (migration 061), so this release-level key
+        // may match more than one statement.  Same treatment as the obligation
+        // name below: keep the id map for the unambiguous case and a count so
+        // an ambiguous reference is rejected rather than silently resolved to
+        // whichever row loaded last.
+        //
+        // StatementNodeKeys carries the real identity (release + node +
+        // reference) and is what the source-statement sheet validates on.
         public Dictionary<string, long> StatementIdByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int>  StatementKeyCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> StatementNodeKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, long> RequirementIdByCode { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         // Obligation Master (global, post-019) — name is the display key,

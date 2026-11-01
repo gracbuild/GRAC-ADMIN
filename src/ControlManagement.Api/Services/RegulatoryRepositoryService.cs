@@ -113,6 +113,17 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
         "time-zone-master"
     };
 
+    // Subscription Requests (068) - organizations' requests to subscribe to a
+    // Repository release.  Same dispatcher split as SLA / Time Zone Master
+    // (cm_get_subscription_request / cm_manage_subscription_request).  The
+    // requests and the approve / reject rules live in Practice Management
+    // (grac_practice.sp_repository_subscription_request_*, PM migration 406),
+    // which owns organization subscriptions; these dispatchers only call them.
+    private static readonly HashSet<string> SubscriptionRequestEntities = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "subscription-requests"
+    };
+
     // Obligation Source Statement mapping (056) -- which Framework Statements
     // an obligation is written against.  Routed to its own read procedure
     // dbo.cm_get_obligation_statement_map so the 1100-line cm_get_repository
@@ -144,7 +155,9 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
                             ? "dbo.cm_get_sla_master"
                             : IsTimeZoneMaster(request.EntityType)
                                 ? "dbo.cm_get_time_zone_master"
-                                : "dbo.cm_get_repository";
+                                : IsSubscriptionRequest(request.EntityType)
+                                    ? "dbo.cm_get_subscription_request"
+                                    : "dbo.cm_get_repository";
         var payload = JsonSerializer.Serialize(new
         {
             request.AuthorityId,
@@ -185,7 +198,9 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
                             ? "dbo.cm_manage_sla_master"
                             : IsTimeZoneMaster(request.EntityType)
                                 ? "dbo.cm_manage_time_zone_master"
-                                : "dbo.cm_manage_repository";
+                                : IsSubscriptionRequest(request.EntityType)
+                                    ? "dbo.cm_manage_subscription_request"
+                                    : "dbo.cm_manage_repository";
         return ExecuteAsync(procedure, request.EntityType, request.Action, request.Id, "", "",
             request.Data.GetRawText(), request.EnteredBy, null, null, cancellationToken);
     }
@@ -207,6 +222,9 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
 
     private static bool IsTimeZoneMaster(string entityType) =>
         TimeZoneMasterEntities.Contains(entityType);
+
+    private static bool IsSubscriptionRequest(string entityType) =>
+        SubscriptionRequestEntities.Contains(entityType);
 
     private static bool IsObligationStatementMap(string entityType) =>
         ObligationStatementMapEntities.Contains(entityType);
@@ -258,7 +276,7 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
             } while (await reader.NextResultAsync(cancellationToken));
             return new(true, "Success", tables);
         }
-        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 50008 or 50009 or 50010 or 50011 or 50012 or 50013 or 50014 or 50015 or 50016 or 50017 or 50018 or 50020 or 50021 or 50022 or 50023 or 50024 or 50025 or 50026 or 50027 or 50028 or 50029 or 50030 or 50031 or 50032 or 50033 or 50034 or 50035 or 50036 or 50037 or 50038 or 50039 or 50043 or 50044 or 50045 or 50046 or 50047 or 50048 or 50070 or 50071 or 50072 or 50073 or 50074 or 50075 or 50076 or 50077 or 50078 or 50079 or 50080 or 50081 or 50082 or 50083 or 50084 or 50085 or 50086 or 50087 or 50088 or 50089 or 50090 or 50091 or 50092 or 50093 or 50094 or 50095 or 50096 or 50097 or 50098 or 50099 or 50100 or 50101 or 50102 or 50103 or 50104 or 50105 or 50106 or 50107 or 50108 or 50109 or 50110 or 50130 or 2601 or 2627)
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 50008 or 50009 or 50010 or 50011 or 50012 or 50013 or 50014 or 50015 or 50016 or 50017 or 50018 or 50020 or 50021 or 50022 or 50023 or 50024 or 50025 or 50026 or 50027 or 50028 or 50029 or 50030 or 50031 or 50032 or 50033 or 50034 or 50035 or 50036 or 50037 or 50038 or 50039 or 50043 or 50044 or 50045 or 50046 or 50047 or 50048 or 50070 or 50071 or 50072 or 50073 or 50074 or 50075 or 50076 or 50077 or 50078 or 50079 or 50080 or 50081 or 50082 or 50083 or 50084 or 50085 or 50086 or 50087 or 50088 or 50089 or 50090 or 50091 or 50092 or 50093 or 50094 or 50095 or 50096 or 50097 or 50098 or 50099 or 50100 or 50101 or 50102 or 50103 or 50104 or 50105 or 50106 or 50107 or 50108 or 50109 or 50110 or 50130 or 50132 or 50133 or 51410 or 51411 or 51412 or 51413 or 51414 or 51415 or 51416 or 51417 or 2601 or 2627)
         {
             logger.LogWarning(ex, "Rejected invalid repository data for {EntityType} {Action}", entityType, action);
             return new(false, ex.Number switch
@@ -279,7 +297,10 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
                 50022 => "Source Structure Node is required for Framework Statement.",
                 50023 => "Statement Reference is required.",
                 50024 => "Source Structure Node must belong to the selected Release.",
-                50025 => "Statement Reference already exists for this Release. Enter a unique statement reference.",
+                // 061 re-scoped this from the Release to the Source Structure
+                // node.  Same code, new scope -- the code is what the SP throws
+                // and the scope lives in the text, so both had to move together.
+                50025 => "Statement Reference already exists under this Source Structure node. Enter a reference that is unique among that node's statements.",
                 50026 => "Checker comments are mandatory.",
                 50027 => "Self approval is not allowed for this module.",
                 50028 => "Module Name is required.",
@@ -344,6 +365,22 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
                 // 056.  Reachable when a statement is retired between the
                 // Obligation Master form loading its tree and the maker saving.
                 50130 => "One or more selected Source Statements no longer exist. Reload the form and select them again.",
+                // 060.  Source Structure references are unique among siblings:
+                // children within their parent, roots within the release.  Two
+                // codes rather than one because the scope is the whole point of
+                // the message -- "already exists" without saying where is what
+                // the generic 2627 text did, and it is why this pair exists.
+                50132 => "A top-level Source Structure node with this reference already exists in this Release.",
+                50133 => "A Source Structure node with this reference already exists under the selected parent node.",
+                // Subscription Requests (068 / PM 406).
+                51410 => "Subscription requests can only be approved or rejected.",
+                51411 => "Decision must be Approve or Reject.",
+                51412 => "A reason is required to reject a subscription request.",
+                51413 => "Subscription request was not found.",
+                51414 => "This subscription request has already been decided.",
+                51415 => "The requesting organization is no longer active.",
+                51416 => "This release is no longer available for subscription in the Repository.",
+                51417 => "The organization subscription could not be activated.",
                 _ => "A record with the same unique value already exists."
             });
         }

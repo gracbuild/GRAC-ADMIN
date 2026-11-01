@@ -35,8 +35,21 @@
                 <div class="source-tree-select statement-source-tree" id="statementSourceTree"></div>
             </div>
             <div class="form-field classification-field">
+                @* 079: a statement routinely sits in more than one category.
+                   Same markup and class names as the checkbox combo on the
+                   repository forms, so it inherits its styling from
+                   repository-actions.css, which this page already loads. *@
                 <span class="form-field-label">Statement Classification</span>
-                <select id="field-classificationId" name="classificationId"></select>
+                <div class="checkbox-combo" id="field-classificationId" data-checkbox-combo>
+                    <button type="button" class="checkbox-combo-trigger" aria-haspopup="listbox" aria-expanded="false">
+                        <span data-checkbox-combo-summary>Select...</span>
+                        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="checkbox-combo-menu" role="listbox" aria-multiselectable="true">
+                        <input class="checkbox-combo-search" type="search" placeholder="Search..." aria-label="Search Statement Classification" />
+                        <div class="checkbox-combo-options" data-checkbox-combo-options></div>
+                    </div>
+                </div>
                 <small id="releaseContextText" class="release-context-text"></small>
             </div>
         </div>

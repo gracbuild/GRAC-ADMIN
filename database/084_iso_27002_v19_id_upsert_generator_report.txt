@@ -1,0 +1,543 @@
+084_iso_27002_v19_id_upsert -- generator report
+Workbook: master19.xlsx
+
+Practices 382, Obligations 727, Evidence specs 1375
+
+== Obligation fields differing between repeated rows -- first row used (211)
+  State OBG-028 (rows 6, 7): Obligation Description, Obligation Name
+  State OBG-244 (rows 12, 13): Obligation Description, Obligation Name
+  State OBG-309 (rows 15, 16): Obligation Description
+  State OBG-433 (rows 31, 32): Obligation Description, Obligation Name
+  Execution OBG-009 (rows 11, 12): Description, Obligation Name
+  Execution OBG-012 (rows 13, 14, 654, 660): Failure & Exception Handling Evidence, Initial Implementation Evidence (Setup), Ongoing / Scheduled Activity Evidence
+  Execution OBG-019 (rows 15, 16): Description
+  Execution OBG-029 (rows 22, 23): Description
+  Execution OBG-036 (rows 26, 27, 28): Description, Obligation Name
+  Execution OBG-038 (rows 30, 31): Description
+  Execution OBG-039 (rows 32, 33): Description, Obligation Name
+  Execution OBG-042 (rows 36, 37, 38): Description
+  Execution OBG-045 (rows 39, 40): Description
+  Execution OBG-050 (rows 41, 42): Description
+  Execution OBG-051 (rows 43, 44): Description
+  Execution OBG-055 (rows 45, 46): Description
+  Execution OBG-056 (rows 47, 48): Description, Obligation Name
+  Execution OBG-058 (rows 49, 50): Description, Obligation Name
+  Execution OBG-066 (rows 58, 59): Description
+  Execution OBG-068 (rows 60, 61): Description
+  Execution OBG-074 (rows 62, 63): Description, Obligation Name
+  Execution OBG-075 (rows 64, 65): Description
+  Execution OBG-077 (rows 66, 67): Description
+  Execution OBG-090 (rows 76, 77): Description
+  Execution OBG-101 (rows 86, 87): Description
+  Execution OBG-103 (rows 90, 91): Description
+  Execution OBG-119 (rows 98, 99): Description
+  Execution OBG-136 (rows 107, 108): Description
+  Execution OBG-138 (rows 109, 110): Description
+  Execution OBG-141 (rows 112, 113): Description
+  Execution OBG-149 (rows 118, 119): Description, Obligation Name
+  Execution OBG-160 (rows 126, 127): Description
+  Execution OBG-163 (rows 130, 131, 132): Description
+  Execution OBG-166 (rows 135, 136): Description
+  Execution OBG-176 (rows 144, 145, 146): Description
+  Execution OBG-178 (rows 147, 148): Description
+  Execution OBG-179 (rows 149, 150): Description
+  Execution OBG-180 (rows 151, 152): Description
+  Execution OBG-195 (rows 170, 171): Description
+  Execution OBG-208 (rows 186, 187): Description
+  Execution OBG-209 (rows 188, 189): Description
+  Execution OBG-215 (rows 196, 197): Description
+  Execution OBG-220 (rows 200, 201): Description
+  Execution OBG-221 (rows 202, 203): Description
+  Execution OBG-229 (rows 208, 209): Description
+  Execution OBG-234 (rows 215, 216): Description
+  Execution OBG-240 (rows 222, 223): Description
+  Execution OBG-242 (rows 226, 227): Description
+  Execution OBG-250 (rows 230, 231): Description
+  Execution OBG-258 (rows 239, 240): Description, Obligation Name
+  Execution OBG-268 (rows 253, 254): Description
+  Execution OBG-273 (rows 259, 260): Description
+  Execution OBG-275 (rows 261, 262): Description
+  Execution OBG-276 (rows 263, 264): Description
+  Execution OBG-281 (rows 272, 273): Description
+  Execution OBG-287 (rows 280, 281): Description
+  Execution OBG-289 (rows 282, 283): Description
+  Execution OBG-294 (rows 288, 289): Description
+  Execution OBG-298 (rows 294, 295): Description
+  Execution OBG-299 (rows 296, 297): Description
+  Execution OBG-302 (rows 300, 301): Description
+  Execution OBG-304 (rows 302, 303): Description
+  Execution OBG-305 (rows 304, 305): Description
+  Execution OBG-316 (rows 316, 317): Description
+  Execution OBG-321 (rows 320, 321): Description
+  Execution OBG-334 (rows 338, 339): Description
+  Execution OBG-352 (rows 358, 359, 656): Failure & Exception Handling Evidence, Initial Implementation Evidence (Setup), Ongoing / Scheduled Activity Evidence
+  Execution OBG-391 (rows 411, 412): Description
+  Execution OBG-392 (rows 413, 414, 657): Failure & Exception Handling Evidence, Initial Implementation Evidence (Setup), Ongoing / Scheduled Activity Evidence
+  Execution OBG-396 (rows 419, 420): Description
+  Execution OBG-399 (rows 423, 424): Description
+  Execution OBG-407 (rows 436, 437, 438): Description
+  Execution OBG-409 (rows 441, 442): Description
+  Execution OBG-434 (rows 475, 476): Description
+  Execution OBG-454 (rows 505, 506): Description, Obligation Name
+  Execution OBG-465 (rows 521, 522): Description
+  Execution OBG-468 (rows 525, 526): Description
+  Execution OBG-481 (rows 543, 544): Description
+  Execution OBG-486 (rows 553, 554): Description
+  Execution OBG-488 (rows 555, 556): Description
+  Execution OBG-518 (rows 599, 600): Description, Obligation Name
+  Execution OBG-525 (rows 611, 612): Description
+  Execution OBG-526 (rows 613, 614): Description
+  Execution OBG-534 (rows 623, 624, 658): Failure & Exception Handling Evidence, Initial Implementation Evidence (Setup), Ongoing / Scheduled Activity Evidence
+  Assurance OBG-005 (rows 5, 6): Description, Obligation Name
+  Assurance OBG-018 (rows 9, 10): Description, Obligation Name
+  Assurance OBG-033 (rows 17, 18): Description, Obligation Name
+  Assurance OBG-035 (rows 19, 20): Description, Obligation Name
+  Assurance OBG-046 (rows 21, 22): Description, Obligation Name
+  Assurance OBG-071 (rows 28, 29): Description, Obligation Name
+  Assurance OBG-089 (rows 32, 33): Description, Obligation Name
+  Assurance OBG-093 (rows 34, 35): Description, Obligation Name
+  Assurance OBG-108 (rows 36, 37): Description, Obligation Name
+  Assurance OBG-129 (rows 44, 45): Description, Obligation Name
+  Assurance OBG-130 (rows 46, 47): Description, Obligation Name
+  Assurance OBG-150 (rows 51, 52): Description, Obligation Name
+  Assurance OBG-189 (rows 54, 55): Description
+  Assurance OBG-193 (rows 56, 57): Description
+  Assurance OBG-203 (rows 58, 59): Description, Obligation Name
+  Assurance OBG-245 (rows 62, 63): Description
+  Assurance OBG-274 (rows 64, 65): Description
+  Assurance OBG-292 (rows 66, 67): Description, Obligation Name
+  Assurance OBG-297 (rows 68, 69): Description
+  Assurance OBG-318 (rows 70, 71): Description
+  Assurance OBG-335 (rows 72, 73): Description
+  Assurance OBG-342 (rows 74, 75): Description
+  Assurance OBG-390 (rows 76, 77): Description
+  Assurance OBG-413 (rows 78, 79): Description
+  Assurance OBG-435 (rows 82, 83): Description
+  Assurance OBG-442 (rows 84, 85): Description
+  Assurance OBG-559 (rows 90, 91): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-561 (rows 93, 94): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-567 (rows 100, 101): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-568 (rows 102, 103): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-569 (rows 104, 105): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-570 (rows 106, 107): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-571 (rows 108, 109): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-579 (rows 117, 118): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-580 (rows 119, 120): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-581 (rows 121, 122): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-582 (rows 123, 124, 125): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-585 (rows 128, 129): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-587 (rows 131, 132): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-588 (rows 133, 134): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-590 (rows 136, 137): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-592 (rows 139, 140): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-593 (rows 141, 142): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-595 (rows 144, 145): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-596 (rows 146, 147): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-597 (rows 148, 149): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-598 (rows 150, 151): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-599 (rows 152, 153): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-601 (rows 155, 156): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-602 (rows 157, 158): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-604 (rows 160, 161): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-605 (rows 162, 163): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-606 (rows 164, 165): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-607 (rows 166, 167): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-608 (rows 168, 169): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-610 (rows 171, 172): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-611 (rows 173, 174): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-615 (rows 178, 179): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-617 (rows 181, 182): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-618 (rows 183, 184): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-621 (rows 187, 188): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-622 (rows 189, 190): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-624 (rows 192, 193): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-625 (rows 194, 195): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-633 (rows 203, 204): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-634 (rows 205, 206): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-635 (rows 207, 208): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-641 (rows 214, 215): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-643 (rows 217, 218): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-644 (rows 219, 220): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-646 (rows 222, 223): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-647 (rows 224, 225): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-649 (rows 227, 228): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-652 (rows 231, 232): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-655 (rows 235, 236): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-656 (rows 237, 238): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-659 (rows 241, 242): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-661 (rows 244, 245): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-662 (rows 246, 247): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-663 (rows 248, 249): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-666 (rows 252, 253): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-667 (rows 254, 255): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-669 (rows 257, 258): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-672 (rows 261, 262): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-674 (rows 264, 265): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-676 (rows 267, 268): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-677 (rows 269, 270): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-678 (rows 271, 272): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-679 (rows 273, 274): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-681 (rows 276, 277): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-684 (rows 280, 281): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-685 (rows 282, 283): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-689 (rows 287, 288): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-690 (rows 289, 290): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-691 (rows 291, 292): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-692 (rows 293, 294): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-693 (rows 295, 296): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-698 (rows 301, 302): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-700 (rows 304, 305): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-701 (rows 306, 307): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-702 (rows 308, 309): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-704 (rows 311, 312): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-705 (rows 313, 314): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-706 (rows 315, 316): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-710 (rows 320, 321): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-711 (rows 322, 323): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-723 (rows 335, 336): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Assurance OBG-726 (rows 339, 340): Description, Obligation Name, Ongoing / Scheduled Activity Evidence
+  Event Response OBG-011 (rows 9, 10): Description
+  Event Response OBG-083 (rows 44, 45): Description
+  Event Response OBG-088 (rows 46, 47): Description
+  Event Response OBG-177 (rows 83, 84): Description
+  Event Response OBG-228 (rows 96, 97): Description
+  Event Response OBG-238 (rows 100, 101): Description
+  Event Response OBG-284 (rows 117, 118): Description
+  Event Response OBG-347 (rows 127, 128): Description, Obligation Name
+  Event Response OBG-369 (rows 135, 136): Description, Obligation Name
+  Event Response OBG-553 (rows 155, 156): Description
+  Event Response OBG-555 (rows 157, 158): Description
+  Constraint OBG-095 (rows 37, 38): Description, Obligation Name
+  Constraint OBG-118 (rows 55, 56): Description
+  Constraint OBG-158 (rows 69, 70): Description
+  Constraint OBG-223 (rows 93, 94): Description, Obligation Name
+  Constraint OBG-328 (rows 129, 130): Description
+  Constraint OBG-348 (rows 135, 136): Description
+  Constraint OBG-371 (rows 143, 144): Description
+  Constraint OBG-410 (rows 149, 150): Description
+
+== Obligation renamed in the sheet (matched by Obligation No) (205)
+  OBG-028 id 13454: "Information security role holders complete minimum annual role-relevant development" -> "Information security role holders complete minimum role-relevant development"
+  OBG-244 id 13638: "Personnel complete the periodic awareness programme" -> "Personnel complete the awareness programme"
+  OBG-433 id 13648: "Scheduled backups complete successfully" -> "Backups complete successfully"
+  OBG-009 id 13535: "Run the annual policy re-acknowledgement campaign" -> "Run the policy re-acknowledgement campaign"
+  OBG-036 id 13542: "Top management reviews information security at the steering committee each quarter" -> "Top management reviews information security at the steering committee"
+  OBG-039 id 13457: "Plan and approve information security resources annually" -> "Plan and approve information security resources"
+  OBG-056 id 13464: "Collect and process threat information from selected sources daily" -> "Collect and process threat information from selected sources"
+  OBG-058 id 13465: "Produce and brief the quarterly threat landscape report" -> "Produce and brief the threat landscape report"
+  OBG-074 id 13658: "Asset owners review their assets and attest annually" -> "Asset owners review their assets and attest"
+  OBG-149 id 13473: "Hold periodic supplier service and security reviews" -> "Hold supplier service and security reviews"
+  OBG-258 id 13754: "Review the confidentiality agreement requirements periodically and on change" -> "Review the confidentiality agreement requirements on change"
+  OBG-454 id 13900: "Operate continuous monitoring tooling with the required capability" -> "Operate monitoring tooling with the required capability"
+  OBG-518 id 13914: "Bind suppliers to the engineering principles and review the principles regularly" -> "Bind suppliers to the engineering principles and review the principles"
+  OBG-005 id 14032: "Annual verification of topic-specific policy alignment with the information security policy" -> "Verification of topic-specific policy alignment with the information security policy"
+  OBG-018 id 14034: "Quarterly verification that compensating controls for open exceptions are operating" -> "Verification that compensating controls for open exceptions are operating"
+  OBG-033 id 14038: "Quarterly SoD conflict scan of access held" -> "SoD conflict scan of access held"
+  OBG-035 id 14039: "Monthly independent review of activity by users with accepted SoD conflicts" -> "Independent review of activity by users with accepted SoD conflicts"
+  OBG-046 id 14040: "Semi-annual validation that authority contact details and channels work" -> "Validation that authority contact details and channels work"
+  OBG-064 id 13689: "Quarterly check for projects running outside project governance" -> "Check for projects running outside project governance"
+  OBG-071 id 13692: "Quarterly reconciliation of inventories against discovery sources and each other" -> "Reconciliation of inventories against discovery sources and each other"
+  OBG-089 id 13694: "Annual consistency review of classification decisions" -> "Consistency review of classification decisions"
+  OBG-093 id 13695: "Semi-annual sampling of labelling across formats" -> "Sampling of labelling across formats"
+  OBG-108 id 13696: "Quarterly independent review of non-human identities" -> "Independent review of non-human identities"
+  OBG-129 id 13930: "Periodic review of user access rights by owners" -> "Review of user access rights by owners"
+  OBG-130 id 13931: "Quarterly review of privileged access authorisations" -> "Review of privileged access authorisations"
+  OBG-135 id 13932: "Quarterly check for suppliers used outside the onboarding process" -> "Check for suppliers used outside the onboarding process"
+  OBG-150 id 13934: "Periodic security re-evaluation of suppliers by tier" -> "Security re-evaluation of suppliers by tier"
+  OBG-156 id 13935: "Annual portability test for cloud services holding sensitive information" -> "Portability test for cloud services holding sensitive information"
+  OBG-203 id 13938: "Quarterly review that only authorised, licensed software is installed" -> "Review that only authorised, licensed software is installed"
+  OBG-292 id 13499: "Test the monitoring and detection systems regularly" -> "Test the monitoring and detection systems"
+  OBG-559 id 13941: "Annual verification that the prohibition is not breached — No topic-specific policy in force without approval at the designated authority level" -> "Verification that the prohibition is not breached — No topic-specific policy in force without approval at the designated authority level"
+  OBG-560 id 13942: "Quarterly verification that the prohibition is not breached — No external distribution of policies that exposes confidential information" -> "Verification that the prohibition is not breached — No external distribution of policies that exposes confidential information"
+  OBG-561 id 13943: "Annual verification that responses met the required deadline — Obtain re-acknowledgement after a material policy revision" -> "Verification that responses met the required deadline — Obtain re-acknowledgement after a material policy revision"
+  OBG-562 id 13944: "Annual verification that responses met the required deadline — Follow up and escalate overdue policy acknowledgements" -> "Verification that responses met the required deadline — Follow up and escalate overdue policy acknowledgements"
+  OBG-563 id 13945: "Annual verification that responses met the required deadline — Initiate policy review on significant change" -> "Verification that responses met the required deadline — Initiate policy review on significant change"
+  OBG-564 id 13946: "Quarterly verification that responses met the required deadline — Assess and decide policy exception requests" -> "Verification that responses met the required deadline — Assess and decide policy exception requests"
+  OBG-565 id 13947: "Quarterly verification that the prohibition is not breached — No policy deviation operates without a registered exception" -> "Verification that the prohibition is not breached — No policy deviation operates without a registered exception"
+  OBG-566 id 13948: "Quarterly verification that responses met the required deadline — Close or renew policy exceptions before expiry" -> "Verification that responses met the required deadline — Close or renew policy exceptions before expiry"
+  OBG-567 id 13510: "Annual verification that the required condition is maintained — Information security role holders complete minimum annual role-relevant development" -> "Verification that the required condition is maintained — Information security role holders complete minimum role-relevant development"
+  OBG-568 id 13511: "Quarterly verification that the prohibition is not breached — No individual performs conflicting steps of the same transaction" -> "Verification that the prohibition is not breached — No individual performs conflicting steps of the same transaction"
+  OBG-569 id 13512: "Monthly verification that responses met the required deadline — Remove or regularise a detected SoD conflict" -> "Verification that responses met the required deadline — Remove or regularise a detected SoD conflict"
+  OBG-570 id 13513: "Quarterly verification that the prohibition is not breached — No access to information or associated assets before the security briefing is completed" -> "Verification that the prohibition is not breached — No access to information or associated assets before the security briefing is completed"
+  OBG-571 id 13514: "Annual verification that responses met the required deadline — Triage and investigate reports of security violations" -> "Verification that responses met the required deadline — Triage and investigate reports of security violations"
+  OBG-572 id 13515: "Annual verification that the prohibition is not breached — Reporter identity not disclosed beyond those who need to deal with the report" -> "Verification that the prohibition is not breached — Reporter identity not disclosed beyond those who need to deal with the report"
+  OBG-573 id 13516: "Half-Yearly verification that responses met the required deadline — Update authorities when a designated contact person changes" -> "Verification that responses met the required deadline — Update authorities when a designated contact person changes"
+  OBG-574 id 13517: "Half-Yearly verification that the prohibition is not breached — Only designated persons communicate with authorities on information security matters" -> "Verification that the prohibition is not breached — Only designated persons communicate with authorities on information security matters"
+  OBG-575 id 13518: "Annual verification that responses met the required deadline — Notify authorities of a reportable information security incident within the prescribed timeframe" -> "Verification that responses met the required deadline — Notify authorities of a reportable information security incident within the prescribed timeframe"
+  OBG-576 id 13700: "Annual verification that responses met the required deadline — Renew or deliberately end a membership before it lapses" -> "Verification that responses met the required deadline — Renew or deliberately end a membership before it lapses"
+  OBG-577 id 13701: "Annual verification that the prohibition is not breached — No organisational information shared with a special interest group without sanitisation and approval" -> "Verification that the prohibition is not breached — No organisational information shared with a special interest group without sanitisation and approval"
+  OBG-578 id 13702: "Annual verification that the prohibition is not breached — Threat information received from external sources handled within its sharing restriction" -> "Verification that the prohibition is not breached — Threat information received from external sources handled within its sharing restriction"
+  OBG-579 id 13703: "Daily verification that responses met the required deadline — Triage high and critical threat alerts and advisories" -> "Verification that responses met the required deadline — Triage high and critical threat alerts and advisories"
+  OBG-580 id 13894: "Quarterly verification that responses met the required deadline — Deploy actionable indicators and detection content to security controls" -> "Verification that responses met the required deadline — Deploy actionable indicators and detection content to security controls"
+  OBG-581 id 13704: "Annual verification that responses met the required deadline — Reassess affected risks when significant new threat intelligence emerges" -> "Verification that responses met the required deadline — Reassess affected risks when significant new threat intelligence emerges"
+  OBG-582 id 13705: "Quarterly verification that the prohibition is not breached — No project passes a stage gate without information security sign-off" -> "Verification that the prohibition is not breached — No project passes a stage gate without information security sign-off"
+  OBG-583 id 13706: "Quarterly verification that responses met the required deadline — Resolve inventory discrepancies" -> "Verification that responses met the required deadline — Resolve inventory discrepancies"
+  OBG-584 id 13707: "Quarterly verification that the required condition is maintained — Every inventoried asset has a valid current owner" -> "Verification that the required condition is maintained — Every inventoried asset has a valid current owner"
+  OBG-585 id 13519: "Quarterly verification that the prohibition is not breached — No monitoring of users beyond what the acceptable use policy discloses" -> "Verification that the prohibition is not breached — No monitoring of users beyond what the acceptable use policy discloses"
+  OBG-586 id 13520: "Quarterly verification that responses met the required deadline — Return assets no longer needed when a person changes role" -> "Verification that responses met the required deadline — Return assets no longer needed when a person changes role"
+  OBG-587 id 13521: "Quarterly verification that responses met the required deadline — Neutralise and recover assets not returned" -> "Verification that responses met the required deadline — Neutralise and recover assets not returned"
+  OBG-588 id 13522: "Quarterly verification that responses met the required deadline — Apply notice-period protections when a person is leaving" -> "Verification that responses met the required deadline — Apply notice-period protections when a person is leaving"
+  OBG-589 id 13523: "Annual verification that the prohibition is not breached — No equipment leaves the organisation's management while organisational information remains on it" -> "Verification that the prohibition is not breached — No equipment leaves the organisation's management while organisational information remains on it"
+  OBG-590 id 13524: "Annual verification that responses met the required deadline — Reclassify information when its value, sensitivity or criticality changes" -> "Verification that responses met the required deadline — Reclassify information when its value, sensitivity or criticality changes"
+  OBG-591 id 13525: "Half-Yearly verification that the prohibition is not breached — No sensitive or critical information output from a system without a classification label" -> "Verification that the prohibition is not breached — No sensitive or critical information output from a system without a classification label"
+  OBG-592 id 13526: "Quarterly verification that the prohibition is not breached — No regular external transfer of classified information without a transfer agreement" -> "Verification that the prohibition is not breached — No external transfer of classified information without a transfer agreement"
+  OBG-593 id 13527: "Quarterly verification that the prohibition is not breached — No organisational information transferred through unapproved external public services" -> "Verification that the prohibition is not breached — No organisational information transferred through unapproved external public services"
+  OBG-594 id 13708: "Annual verification that the prohibition is not breached — No classified physical media dispatched without approved courier, protective packaging and a transfer log" -> "Verification that the prohibition is not breached — No classified physical media dispatched without approved courier, protective packaging and a transfer log"
+  OBG-595 id 13709: "Annual verification that responses met the required deadline — Trace a physical media shipment not confirmed as received" -> "Verification that responses met the required deadline — Trace a physical media shipment not confirmed as received"
+  OBG-596 id 13710: "Quarterly verification that the prohibition is not breached — Every personal identity is uniquely linked to one verified person" -> "Verification that the prohibition is not breached — Every personal identity is uniquely linked to one verified person"
+  OBG-597 id 13711: "Quarterly verification that the prohibition is not breached — No shared identity without dedicated approval and documentation" -> "Verification that the prohibition is not breached — No shared identity without dedicated approval and documentation"
+  OBG-598 id 13712: "Quarterly verification that the prohibition is not breached — No non-human identity without a named owner and segregated approval" -> "Verification that the prohibition is not breached — No non-human identity without a named owner and segregated approval"
+  OBG-599 id 13713: "Quarterly verification that responses met the required deadline — Disable role-specific identities when a person changes role" -> "Verification that responses met the required deadline — Disable role-specific identities when a person changes role"
+  OBG-600 id 13714: "Monthly verification that the required condition is maintained — No enabled identity left unused beyond the inactivity limit" -> "Verification that the required condition is maintained — No enabled identity left unused beyond the inactivity limit"
+  OBG-601 id 13715: "Quarterly verification that the prohibition is not breached — No third-party-issued identity accepted without a trust assessment" -> "Verification that the prohibition is not breached — No third-party-issued identity accepted without a trust assessment"
+  OBG-602 id 13716: "Quarterly verification that the prohibition is not breached — No authentication information issued or reset without verifying the user's identity" -> "Verification that the prohibition is not breached — No authentication information issued or reset without verifying the user's identity"
+  OBG-603 id 13528: "Quarterly verification that the required condition is maintained — Minimum password length" -> "Verification that the required condition is maintained — Minimum password length"
+  OBG-604 id 13529: "Quarterly verification that the prohibition is not breached — No shared or non-personal secret held outside the approved vault" -> "Verification that the prohibition is not breached — No shared or non-personal secret held outside the approved vault"
+  OBG-605 id 13530: "Quarterly verification that responses met the required deadline — Change authentication information on any indication of compromise" -> "Verification that responses met the required deadline — Change authentication information on any indication of compromise"
+  OBG-606 id 13531: "Quarterly verification that responses met the required deadline — Rotate shared and non-personal secrets known to a leaver or mover" -> "Verification that responses met the required deadline — Rotate shared and non-personal secrets known to a leaver or mover"
+  OBG-607 id 13532: "Monthly verification that the prohibition is not breached — No access right activated without owner authorisation or beyond the access control matrix" -> "Verification that the prohibition is not breached — No access right activated without owner authorisation or beyond the access control matrix"
+  OBG-608 id 13533: "Monthly verification that the prohibition is not breached — No temporary access without an expiry date or beyond it" -> "Verification that the prohibition is not breached — No temporary access without an expiry date or beyond it"
+  OBG-609 id 13534: "Quarterly verification that responses met the required deadline — Adjust access rights when a person changes role" -> "Verification that responses met the required deadline — Adjust access rights when a person changes role"
+  OBG-610 id 13818: "Quarterly verification that responses met the required deadline — Remove access rights not reconfirmed in a review" -> "Verification that responses met the required deadline — Remove access rights not reconfirmed in a review"
+  OBG-611 id 13819: "Annual verification that responses met the required deadline — Terminate a supplier relationship securely" -> "Verification that responses met the required deadline — Terminate a supplier relationship securely"
+  OBG-612 id 13717: "Quarterly verification that the prohibition is not breached — No ICT product or update deployed without integrity and provenance verification" -> "Verification that the prohibition is not breached — No ICT product or update deployed without integrity and provenance verification"
+  OBG-613 id 13718: "Annual verification that responses met the required deadline — Respond to a reported ICT supply chain compromise" -> "Verification that responses met the required deadline — Respond to a reported ICT supply chain compromise"
+  OBG-614 id 13719: "Annual verification that responses met the required deadline — Plan replacement when an ICT component reaches end of support or becomes unavailable" -> "Verification that responses met the required deadline — Plan replacement when an ICT component reaches end of support or becomes unavailable"
+  OBG-615 id 13720: "Quarterly verification that the prohibition is not breached — No critical ICT component operated beyond vendor end of support without an approved exception" -> "Verification that the prohibition is not breached — No critical ICT component operated beyond vendor end of support without an approved exception"
+  OBG-616 id 13721: "Annual verification that responses met the required deadline — Agree and track remediation of supplier deficiencies" -> "Verification that responses met the required deadline — Agree and track remediation of supplier deficiencies"
+  OBG-617 id 13722: "Weekly verification that the prohibition is not breached — No critical cloud misconfiguration left open beyond seven days" -> "Verification that the prohibition is not breached — No critical cloud misconfiguration left open beyond seven days"
+  OBG-618 id 13723: "Quarterly verification that the prohibition is not breached — No sensitive information processed or stored in the cloud outside approved locations" -> "Verification that the prohibition is not breached — No sensitive information processed or stored in the cloud outside approved locations"
+  OBG-619 id 13724: "Annual verification that the prohibition is not breached — Only competent, trained personnel handle information security incidents" -> "Verification that the prohibition is not breached — Only competent, trained personnel handle information security incidents"
+  OBG-620 id 13725: "Half-Yearly verification that responses met the required deadline — Give feedback to the person who reported an event" -> "Verification that responses met the required deadline — Give feedback to the person who reported an event"
+  OBG-621 id 13949: "Annual verification that responses met the required deadline — Assess each information security event and decide whether it is an incident" -> "Verification that responses met the required deadline — Assess each information security event and decide whether it is an incident"
+  OBG-622 id 13950: "Quarterly verification that responses met the required deadline — Contain an incident whose consequences can spread" -> "Verification that responses met the required deadline — Contain an incident whose consequences can spread"
+  OBG-623 id 13951: "Annual verification that responses met the required deadline — Notify interested parties of an incident on a need-to-know basis" -> "Verification that responses met the required deadline — Notify interested parties of an incident on a need-to-know basis"
+  OBG-624 id 13952: "Annual verification that the prohibition is not breached — No incident closed before it has been successfully addressed" -> "Verification that the prohibition is not breached — No incident closed before it has been successfully addressed"
+  OBG-625 id 13953: "Quarterly verification that responses met the required deadline — Perform post-incident analysis and manage the weaknesses found" -> "Verification that responses met the required deadline — Perform post-incident analysis and manage the weaknesses found"
+  OBG-626 id 13954: "Quarterly verification that responses met the required deadline — Update the risk assessment and determine additional controls for recurring or serious incidents" -> "Verification that responses met the required deadline — Update the risk assessment and determine additional controls for recurring or serious incidents"
+  OBG-627 id 13955: "Annual verification that the prohibition is not breached — Only qualified personnel and validated tools handle evidence" -> "Verification that the prohibition is not breached — Only qualified personnel and validated tools handle evidence"
+  OBG-628 id 13956: "Annual verification that the prohibition is not breached — No evidence collected without confirmed entitlement to collect it" -> "Verification that the prohibition is not breached — No evidence collected without confirmed entitlement to collect it"
+  OBG-629 id 13957: "Annual verification that the prohibition is not breached — No security control suspended during disruption without an approved compensating control" -> "Verification that the prohibition is not breached — No security control suspended during disruption without an approved compensating control"
+  OBG-630 id 14041: "Annual verification that responses met the required deadline — Act when a recovery objective is not met in an exercise or a real disruption" -> "Verification that responses met the required deadline — Act when a recovery objective is not met in an exercise or a real disruption"
+  OBG-631 id 14042: "Annual verification that the prohibition is not breached — No cross-border movement of cryptographic tools or encrypted information without legal clearance" -> "Verification that the prohibition is not breached — No cross-border movement of cryptographic tools or encrypted information without legal clearance"
+  OBG-632 id 14043: "Quarterly verification that the required condition is maintained — Software deployment does not exceed licence entitlement" -> "Verification that the required condition is maintained — Software deployment does not exceed licence entitlement"
+  OBG-633 id 14044: "Quarterly verification that the prohibition is not breached — No use of third-party material or data beyond its licence or agreed terms" -> "Verification that the prohibition is not breached — No use of third-party material or data beyond its licence or agreed terms"
+  OBG-634 id 14045: "Annual verification that the prohibition is not breached — No record destroyed before its retention period ends or while a hold applies" -> "Verification that the prohibition is not breached — No record destroyed before its retention period ends or while a hold applies"
+  OBG-635 id 14046: "Annual verification that the prohibition is not breached — No PII processed outside the recorded purpose, basis, recipients or locations" -> "Verification that the prohibition is not breached — No PII processed outside the recorded purpose, basis, recipients or locations"
+  OBG-636 id 14047: "Annual verification that the prohibition is not breached — No independent review carried out by someone within the line of authority over the area reviewed" -> "Verification that the prohibition is not breached — No independent review carried out by someone within the line of authority over the area reviewed"
+  OBG-637 id 14048: "Annual verification that responses met the required deadline — Decide whether a change warrants an independent review" -> "Verification that responses met the required deadline — Decide whether a change warrants an independent review"
+  OBG-638 id 13958: "Annual verification that responses met the required deadline — Initiate corrective action where a review finds the approach inadequate" -> "Verification that responses met the required deadline — Initiate corrective action where a review finds the approach inadequate"
+  OBG-639 id 13959: "Annual verification that responses met the required deadline — Correct a non-compliance and verify the correction" -> "Verification that responses met the required deadline — Correct a non-compliance and verify the correction"
+  OBG-640 id 13960: "Annual verification that the prohibition is not breached — No corrective action left unaddressed at the next scheduled review" -> "Verification that the prohibition is not breached — No corrective action left unaddressed"
+  OBG-641 id 13961: "Annual verification that the prohibition is not breached — No change to a documented operating procedure without authorisation" -> "Verification that the prohibition is not breached — No change to a documented operating procedure without authorisation"
+  OBG-642 id 13962: "Annual verification that responses met the required deadline — Review and update an operating procedure after a change or a failure it did not handle" -> "Verification that responses met the required deadline — Review and update an operating procedure after a change or a failure it did not handle"
+  OBG-643 id 13963: "Quarterly verification that the prohibition is not breached — No unscreened person given access without recorded mitigating controls" -> "Verification that the prohibition is not breached — No unscreened person given access without recorded mitigating controls"
+  OBG-644 id 13964: "Quarterly verification that the prohibition is not breached — No person engaged without agreed information security terms" -> "Verification that the prohibition is not breached — No person engaged without agreed information security terms"
+  OBG-645 id 13965: "Annual verification that responses met the required deadline — Review and reissue employment security terms when the rules change" -> "Verification that responses met the required deadline — Review and reissue employment security terms when the rules change"
+  OBG-646 id 13820: "Annual verification that responses met the required deadline — Deliver initial awareness and training to joiners and to those moving to substantially different roles" -> "Verification that responses met the required deadline — Deliver initial awareness and training to joiners and to those moving to substantially different roles"
+  OBG-647 id 13821: "Annual verification that the required condition is maintained — Personnel complete the periodic awareness programme" -> "Verification that the required condition is maintained — Personnel complete the awareness programme"
+  OBG-648 id 13822: "Annual verification that the prohibition is not breached — No disciplinary process initiated without prior verification of the violation" -> "Verification that the prohibition is not breached — No disciplinary process initiated without prior verification of the violation"
+  OBG-649 id 13823: "Quarterly verification that the prohibition is not breached — Identity of individuals subject to disciplinary action protected" -> "Verification that the prohibition is not breached — Identity of individuals subject to disciplinary action protected"
+  OBG-650 id 13824: "Annual verification that responses met the required deadline — Confirm the continuing responsibilities to the person on departure or change" -> "Verification that responses met the required deadline — Confirm the continuing responsibilities to the person on departure or change"
+  OBG-651 id 13825: "Annual verification that responses met the required deadline — Communicate a departure or change to those who need to know" -> "Verification that responses met the required deadline — Communicate a departure or change to those who need to know"
+  OBG-652 id 13826: "Quarterly verification that the prohibition is not breached — No access to confidential information before a confidentiality agreement is signed" -> "Verification that the prohibition is not breached — No access to confidential information before a confidentiality agreement is signed"
+  OBG-653 id 13827: "Annual verification that responses met the required deadline — Act on unauthorised disclosure or breach of a confidentiality agreement" -> "Verification that responses met the required deadline — Act on unauthorised disclosure or breach of a confidentiality agreement"
+  OBG-654 id 13828: "Quarterly verification that the prohibition is not breached — No remote access to organisational information without the required protections" -> "Verification that the prohibition is not breached — No remote access to organisational information without the required protections"
+  OBG-655 id 13966: "Quarterly verification that responses met the required deadline — Revoke remote access and recover equipment when a remote working arrangement ends" -> "Verification that responses met the required deadline — Revoke remote access and recover equipment when a remote working arrangement ends"
+  OBG-656 id 13967: "Quarterly verification that the prohibition is not breached — No attempt by personnel to prove a suspected vulnerability" -> "Verification that the prohibition is not breached — No attempt by personnel to prove a suspected vulnerability"
+  OBG-657 id 13968: "Quarterly verification that the required condition is maintained — Reported events reach the point of contact within the expected time" -> "Verification that the required condition is maintained — Reported events reach the point of contact within the expected time"
+  OBG-658 id 13969: "Annual verification that the prohibition is not breached — No person inside the premises without visible identification, and no unescorted unidentified person unchallenged" -> "Verification that the prohibition is not breached — No person inside the premises without visible identification, and no unescorted unidentified person unchallenged"
+  OBG-659 id 13970: "Quarterly verification that responses met the required deadline — Authenticate, brief, record and supervise each visitor" -> "Verification that responses met the required deadline — Authenticate, brief, record and supervise each visitor"
+  OBG-660 id 13971: "Annual verification that responses met the required deadline — Report a delivery found tampered with" -> "Verification that responses met the required deadline — Report a delivery found tampered with"
+  OBG-661 id 13972: "Quarterly verification that the prohibition is not breached — No unrestricted disclosure of the location of confidential information processing facilities" -> "Verification that the prohibition is not breached — No unrestricted disclosure of the location of confidential information processing facilities"
+  OBG-662 id 13973: "Quarterly verification that the prohibition is not breached — Monitoring system design and surveillance information protected from unauthorised access" -> "Verification that the prohibition is not breached — Monitoring system design and surveillance information protected from unauthorised access"
+  OBG-663 id 13974: "Weekly verification that the prohibition is not breached — Secure area existence and activities disclosed only on a need-to-know basis" -> "Verification that the prohibition is not breached — Secure area existence and activities disclosed only on a need-to-know basis"
+  OBG-664 id 13975: "Annual verification that the prohibition is not breached — No recording equipment or uncontrolled endpoint devices in secure areas" -> "Verification that the prohibition is not breached — No recording equipment or uncontrolled endpoint devices in secure areas"
+  OBG-665 id 13829: "Quarterly verification that the prohibition is not breached — Information processing facilities managed by the organisation physically separated from those it does not manage" -> "Verification that the prohibition is not breached — Information processing facilities managed by the organisation physically separated from those it does not manage"
+  OBG-666 id 13830: "Annual verification that the required condition is maintained — Environmental conditions kept within the equipment's operating limits" -> "Verification that the required condition is maintained — Environmental conditions kept within the equipment's operating limits"
+  OBG-667 id 13831: "Quarterly verification that the prohibition is not breached — No sensitive information or media left accessible when not required" -> "Verification that the prohibition is not breached — No sensitive information or media left accessible when not required"
+  OBG-668 id 13832: "Quarterly verification that the required condition is maintained — User endpoint devices lock automatically after inactivity" -> "Verification that the required condition is maintained — User endpoint devices lock automatically after inactivity"
+  OBG-669 id 13833: "Quarterly verification that the prohibition is not breached — No unattended device left unlocked or physically unsecured" -> "Verification that the prohibition is not breached — No unattended device left unlocked or physically unsecured"
+  OBG-670 id 13834: "Quarterly verification that responses met the required deadline — Conduct a final sweep when vacating a facility" -> "Verification that responses met the required deadline — Conduct a final sweep when vacating a facility"
+  OBG-671 id 13835: "Quarterly verification that the prohibition is not breached — No device used off premises to store or process information without management authorisation" -> "Verification that the prohibition is not breached — No device used off premises to store or process information without management authorisation"
+  OBG-672 id 13836: "Quarterly verification that responses met the required deadline — Record chain of custody and clear surplus information when off-premises equipment changes hands" -> "Verification that responses met the required deadline — Record chain of custody and clear surplus information when off-premises equipment changes hands"
+  OBG-673 id 13976: "Annual verification that responses met the required deadline — Respond to tampering or interference with off-premises equipment" -> "Verification that responses met the required deadline — Respond to tampering or interference with off-premises equipment"
+  OBG-674 id 13977: "Monthly verification that the prohibition is not breached — Removable media ports enabled only where there is an organisational reason" -> "Verification that the prohibition is not breached — Removable media ports enabled only where there is an organisational reason"
+  OBG-675 id 13978: "Annual verification that the prohibition is not breached — Utility support equipment kept off the information processing network and off the internet unless needed" -> "Verification that the prohibition is not breached — Utility support equipment kept off the information processing network and off the internet unless needed"
+  OBG-676 id 13979: "Quarterly verification that the prohibition is not breached — Only authorised maintenance personnel work on equipment, under a confidentiality agreement" -> "Verification that the prohibition is not breached — Only authorised maintenance personnel work on equipment, under a confidentiality agreement"
+  OBG-677 id 13980: "Quarterly verification that responses met the required deadline — Apply the controls for a scheduled maintenance visit and supervise on-site work" -> "Verification that responses met the required deadline — Apply the controls for a maintenance visit and supervise on-site work"
+  OBG-678 id 13981: "Quarterly verification that the prohibition is not breached — No remote maintenance access without authorisation and control" -> "Verification that the prohibition is not breached — No remote maintenance access without authorisation and control"
+  OBG-679 id 13982: "Annual verification that the prohibition is not breached — No equipment disposed of or re-used without verified removal of data and licensed software" -> "Verification that the prohibition is not breached — No equipment disposed of or re-used without verified removal of data and licensed software"
+  OBG-680 id 13983: "Annual verification that the required condition is maintained — Managed endpoint devices comply with the enforced secure configuration" -> "Verification that the required condition is maintained — Managed endpoint devices comply with the enforced secure configuration"
+  OBG-681 id 13837: "Quarterly verification that responses met the required deadline — Respond to the theft or loss of a user endpoint device" -> "Verification that responses met the required deadline — Respond to the theft or loss of a user endpoint device"
+  OBG-682 id 13838: "Annual verification that the prohibition is not breached — No business information on a personal device without separation and an acknowledged undertaking" -> "Verification that the prohibition is not breached — No business information on a personal device without separation and an acknowledged undertaking"
+  OBG-683 id 13839: "Monthly verification that the required condition is maintained — Privileged access rights carry a defined expiry" -> "Verification that the required condition is maintained — Privileged access rights carry a defined expiry"
+  OBG-684 id 13840: "Annual verification that the prohibition is not breached — No shared, generic or day-to-day use of privileged identities" -> "Verification that the prohibition is not breached — No shared, generic or day-to-day use of privileged identities"
+  OBG-685 id 13841: "Quarterly verification that responses met the required deadline — Review privileged access holders regularly and after organisational change" -> "Verification that responses met the required deadline — Review privileged access holders after organisational change"
+  OBG-686 id 13842: "Quarterly verification that the prohibition is not breached — No anonymous or unknown-identity access to sensitive information" -> "Verification that the prohibition is not breached — No anonymous or unknown-identity access to sensitive information"
+  OBG-687 id 13843: "Quarterly verification that the prohibition is not breached — No change to source code or grant of source code access without authorisation under change control" -> "Verification that the prohibition is not breached — No change to source code or grant of source code access without authorisation under change control"
+  OBG-688 id 13844: "Annual verification that the required condition is maintained — Critical information systems require multi-factor authentication" -> "Verification that the required condition is maintained — Critical information systems require multi-factor authentication"
+  OBG-689 id 14049: "Quarterly verification that responses met the required deadline — Raise a security event on attempted or successful breach of log-on controls" -> "Verification that responses met the required deadline — Raise a security event on attempted or successful breach of log-on controls"
+  OBG-690 id 14050: "Annual verification that the required condition is maintained — Malware protection installed, current and active on covered systems" -> "Verification that the required condition is maintained — Malware protection installed, current and active on covered systems"
+  OBG-691 id 14051: "Annual verification that the prohibition is not breached — No malware protection disabled without an approved, justified and dated exception" -> "Verification that the prohibition is not breached — No malware protection disabled without an approved, justified and dated exception"
+  OBG-692 id 14052: "Quarterly verification that responses met the required deadline — Verify and evaluate an identified vulnerability and decide the action" -> "Verification that responses met the required deadline — Verify and evaluate an identified vulnerability and decide the action"
+  OBG-693 id 14053: "Annual verification that the required condition is maintained — Vulnerabilities remediated within the deadline for their risk rating" -> "Verification that the required condition is maintained — Vulnerabilities remediated within the deadline for their risk rating"
+  OBG-694 id 14054: "Annual verification that the prohibition is not breached — No system placed in service retaining vendor default authentication information" -> "Verification that the prohibition is not breached — No system placed in service retaining vendor default authentication information"
+  OBG-695 id 14055: "Monthly verification that the required condition is maintained — Systems conform to their defined target configuration" -> "Verification that the required condition is maintained — Systems conform to their defined target configuration"
+  OBG-696 id 14056: "Quarterly verification that the prohibition is not breached — Configuration templates, records and system documentation protected from unauthorised access" -> "Verification that the prohibition is not breached — Configuration templates, records and system documentation protected from unauthorised access"
+  OBG-697 id 14109: "Annual verification that the prohibition is not breached — No equipment leaves for return to a vendor without its storage removed or securely erased" -> "Verification that the prohibition is not breached — No equipment leaves for return to a vendor without its storage removed or securely erased"
+  OBG-698 id 14110: "Annual verification that the prohibition is not breached — No re-identification of masked, pseudonymized or anonymized data" -> "Verification that the prohibition is not breached — No re-identification of masked, pseudonymized or anonymized data"
+  OBG-699 id 14111: "Quarterly verification that the prohibition is not breached — No backup of sensitive information held without encryption, access control and physical protection" -> "Verification that the prohibition is not breached — No backup of sensitive information held without encryption, access control and physical protection"
+  OBG-700 id 14112: "Monthly verification that the required condition is maintained — Scheduled backups complete successfully" -> "Verification that the required condition is maintained — backups complete successfully"
+  OBG-701 id 14113: "Quarterly verification that the prohibition is not breached — Redundant facilities held to the same security level as the primary" -> "Verification that the prohibition is not breached — Redundant facilities held to the same security level as the primary"
+  OBG-702 id 14114: "Quarterly verification that the prohibition is not breached — No user, including a privileged user, can delete or de-activate logs of their own activity" -> "Verification that the prohibition is not breached — No user, including a privileged user, can delete or de-activate logs of their own activity"
+  OBG-703 id 14115: "Quarterly verification that the prohibition is not breached — No logs released to a vendor without de-identification where possible" -> "Verification that the prohibition is not breached — No logs released to a vendor without de-identification where possible"
+  OBG-704 id 14116: "Monthly verification that responses met the required deadline — Respond to positive indicators and communicate abnormal events" -> "Verification that responses met the required deadline — Respond to positive indicators and communicate abnormal events"
+  OBG-705 id 14057: "Annual verification that the required condition is maintained — System clocks within the permitted deviation from the reference time" -> "Verification that the required condition is maintained — System clocks within the permitted deviation from the reference time"
+  OBG-706 id 14058: "Quarterly verification that responses met the required deadline — Authorise, limit and monitor supplier involvement in software installation" -> "Verification that responses met the required deadline — Authorise, limit and monitor supplier involvement in software installation"
+  OBG-707 id 14059: "Quarterly verification that the prohibition is not breached — Users install only the software types the rules permit for their role" -> "Verification that the prohibition is not breached — Users install only the software types the rules permit for their role"
+  OBG-708 id 14060: "Monthly verification that the prohibition is not breached — No device connects to the network without detection, authentication and permitted filtering" -> "Verification that the prohibition is not breached — No device connects to the network without detection, authentication and permitted filtering"
+  OBG-709 id 14061: "Quarterly verification that responses met the required deadline — Temporarily isolate critical subnetworks when the network is under attack" -> "Verification that responses met the required deadline — Temporarily isolate critical subnetworks when the network is under attack"
+  OBG-710 id 14062: "Annual verification that responses met the required deadline — Handle requests to access a restricted web resource for a business reason" -> "Verification that responses met the required deadline — Handle requests to access a restricted web resource for a business reason"
+  OBG-711 id 14063: "Quarterly verification that the required condition is maintained — Cryptographic implementations use approved algorithms and strengths" -> "Verification that the required condition is maintained — Cryptographic implementations use approved algorithms and strengths"
+  OBG-712 id 14064: "Monthly verification that the prohibition is not breached — Keys protected against modification, loss, unauthorised use and disclosure" -> "Verification that the prohibition is not breached — Keys protected against modification, loss, unauthorised use and disclosure"
+  OBG-713 id 14117: "Quarterly verification that responses met the required deadline — Respond to a compromised, lost or corrupted key" -> "Verification that responses met the required deadline — Respond to a compromised, lost or corrupted key"
+  OBG-714 id 14118: "Annual verification that the prohibition is not breached — No development proceeds past a security checkpoint without it being passed" -> "Verification that the prohibition is not breached — No development proceeds past a security checkpoint without it being passed"
+  OBG-715 id 14119: "Quarterly verification that the prohibition is not breached — No transaction details stored in a publicly accessible environment" -> "Verification that the prohibition is not breached — No transaction details stored in a publicly accessible environment"
+  OBG-716 id 14120: "Annual verification that the prohibition is not breached — No security control falls short of its requirement without formal acknowledgement" -> "Verification that the prohibition is not breached — No security control falls short of its requirement without formal acknowledgement"
+  OBG-717 id 14121: "Quarterly verification that the prohibition is not breached — No insecure design techniques in code" -> "Verification that the prohibition is not breached — No insecure design techniques in code"
+  OBG-718 id 14122: "Annual verification that responses met the required deadline — Assess a proposed modification to a software package before it is made" -> "Verification that responses met the required deadline — Assess a proposed modification to a software package before it is made"
+  OBG-719 id 14123: "Annual verification that the prohibition is not breached — No outsourced development or purchased component acquired without evaluation against the security requirements" -> "Verification that the prohibition is not breached — No outsourced development or purchased component acquired without evaluation against the security requirements"
+  OBG-720 id 14124: "Quarterly verification that the prohibition is not breached — No outsourced deliverable accepted without acceptance testing and the required evidence" -> "Verification that the prohibition is not breached — No outsourced deliverable accepted without acceptance testing and the required evidence"
+  OBG-721 id 14065: "Quarterly verification that the prohibition is not breached — No testing in production and no development tools accessible from production" -> "Verification that the prohibition is not breached — No testing in production and no development tools accessible from production"
+  OBG-722 id 14066: "Quarterly verification that the prohibition is not breached — No single person able to change both development and production without prior review and approval" -> "Verification that the prohibition is not breached — No single person able to change both development and production without prior review and approval"
+  OBG-723 id 14067: "Annual verification that the prohibition is not breached — No sensitive information copied into development or testing environments without equivalent controls" -> "Verification that the prohibition is not breached — No sensitive information copied into development or testing environments without equivalent controls"
+  OBG-724 id 14068: "Annual verification that the prohibition is not breached — No change to production applications or infrastructure outside the change control procedures" -> "Verification that the prohibition is not breached — No change to production applications or infrastructure outside the change control procedures"
+  OBG-725 id 14069: "Quarterly verification that the prohibition is not breached — No operational information copied to a test environment without separate authorisation and equivalent controls" -> "Verification that the prohibition is not breached — No operational information copied to a test environment without separate authorisation and equivalent controls"
+  OBG-726 id 14070: "Quarterly verification that responses met the required deadline — Delete operational information from the test environment when testing completes" -> "Verification that responses met the required deadline — Delete operational information from the test environment when testing completes"
+  OBG-727 id 14071: "Quarterly verification that the prohibition is not breached — Test information stored securely and used only for testing" -> "Verification that the prohibition is not breached — Test information stored securely and used only for testing"
+  OBG-728 id 14072: "Quarterly verification that responses met the required deadline — Plan and agree the audit or assurance activity with management before it begins" -> "Verification that responses met the required deadline — Plan and agree the audit or assurance activity with management before it begins"
+  OBG-729 id 14125: "Quarterly verification that the prohibition is not breached — Audit access limited to read-only, with non-read-only access only on isolated copies" -> "Verification that the prohibition is not breached — Audit access limited to read-only, with non-read-only access only on isolated copies"
+  OBG-347 id 13992: "Apply the controls for a scheduled maintenance visit and supervise on-site work" -> "Apply the controls for a maintenance visit and supervise on-site work"
+  OBG-369 id 13996: "Review privileged access holders regularly and after organisational change" -> "Review privileged access holders after organisational change"
+  OBG-095 id 13876: "No regular external transfer of classified information without a transfer agreement" -> "No external transfer of classified information without a transfer agreement"
+  OBG-223 id 14003: "No corrective action left unaddressed at the next scheduled review" -> "No corrective action left unaddressed"
+
+== Frequency wording reduced by rule (check) (57)
+  OBG-022: "On every appointment or re-assignment" -> Event Driven
+  OBG-031: "On every access request" -> Event Driven
+  OBG-040: "On creation or change of a job role; on each joining or move into a role" -> Event Driven
+  OBG-061: "For every security test" -> Event Driven
+  OBG-079: "On every issue, transfer or return of an asset" -> Event Driven
+  OBG-085: "On each departure or role change of a person holding critical operational knowledge" -> Event Driven
+  OBG-087: "For each new sharing relationship, and when a partner changes its scheme" -> Event Driven
+  OBG-114: "On each request to change identifying or recovery information" -> Event Driven
+  OBG-133: "On each onboarding, change and exit" -> Event Driven
+  OBG-134: "Before each new engagement; on renewal or material change of scope" -> Event Driven
+  OBG-140: "On each signature, amendment, renewal or termination" -> Event Driven
+  OBG-168: "For every assessed event, and on every re-categorisation" -> Event Driven
+  OBG-173: "For each incident where external parties are involved or affected" -> Event Driven
+  OBG-182: "For every item of evidence collected" -> Event Driven
+  OBG-183: "For every source system from which evidence is gathered" -> Event Driven
+  OBG-197: "At every such decision" -> Event Driven
+  OBG-218: "On completion of each independent review" -> Event Driven
+  OBG-224: "On each review and corrective action; reported on the defined management cycle; on each independent review of the area" -> Event Driven
+  OBG-225: "On identification of an activity needing a procedure; before handover to new personnel; on change to the activity" -> Event Driven
+  OBG-231: "For every candidate, before joining" -> Event Driven
+  OBG-234: "Per the cycle in the screening framework; at least every three years for critical roles and roles handling confidential information" -> Event Driven
+  OBG-236: "For every candidate, during the pre-employment process" -> Event Driven
+  OBG-241: "Reviewed before each delivery cycle; revised on change to the underlying policies or procedures" -> Custom
+  OBG-257: "On each signature, amendment, expiry or termination" -> Event Driven
+  OBG-261: "For each arrangement, and on change to it" -> Event Driven
+  OBG-262: "On each issue of remote working equipment; configuration verified periodically" -> Event Driven
+  OBG-264: "At each authorisation, and at the periodic review of arrangements" -> Event Driven
+  OBG-265: "Before each arrangement begins; refreshed through the awareness cycle" -> Event Driven
+  OBG-267: "At induction and through the awareness cycle; refreshed on change" -> Custom
+  OBG-291: "At installation and at each periodic system test" -> Custom
+  OBG-294: "Before critical operations begin at a site; at regular intervals and at least every two years; on change of threat or site" -> Event Driven
+  OBG-295: "On site selection, construction, major alteration or lease; reconsidered with the threat assessment cycle" -> Event Driven
+  OBG-298: "Randomly, at the frequency and coverage set by the site's threat assessment" -> Custom
+  OBG-305: "On installation or relocation of equipment; on rearrangement of an area; confirmed at the periodic physical inspection" -> Event Driven
+  OBG-307: "On installation of equipment or establishment of an area; on change of environment or threat; reviewed with the threat assessment" -> Event Driven
+  OBG-311: "On deployment of equipment processing information at the relevant classification; on change of location or classification; reviewed with the threat assessment" -> Event Driven
+  OBG-320: "On each authorisation or issue of a device for off-premises use; configuration verified periodically" -> Event Driven
+  OBG-325: "Policy on establishment and on change; register updated on each issue, transfer, return or disposal" -> Custom
+  OBG-340: "On cabling installation or alteration; reassessed on building works or a change of route" -> Event Driven
+  OBG-343: "On each installation or re-patching; verified at each inspection cycle" -> Event Driven
+  OBG-353: "For each item disposed of, resold, donated or returned" -> Event Driven
+  OBG-358: "At each device issue; refreshed through the awareness cycle" -> Event Driven
+  OBG-367: "Applied to each privileged session; emergency use reviewed within 5 days; standing access justifications reviewed at each recertification" -> Custom
+  OBG-418: "On engagement of a supplier or cloud service; at each supplier review; at termination" -> Event Driven
+  OBG-422: "On design or change of an application, report or query handling sensitive data; verified at each release" -> Event Driven
+  OBG-436: "On adoption of a cloud service; on change of the service or the provider's backup offering; confirmed at each supplier review" -> Event Driven
+  OBG-507: "For each application developed or acquired; revisited on significant change to the application, its data or its jurisdiction" -> Event Driven
+  OBG-508: "For each application or interface offering transactional services; revisited on change of partner, transaction type or agreement" -> Event Driven
+  OBG-509: "For each application involving electronic ordering or payment; revisited on change of scheme rules, payment method or regulation" -> Event Driven
+  OBG-511: "Before development or acquisition; revisited on significant change to the application, its data, jurisdiction or exposure" -> Event Driven
+  OBG-514: "For each system or significant component designed or re-architected" -> Event Driven
+  OBG-524: "For each release to production; on significant change to the software or its interfaces" -> Event Driven
+  OBG-530: "For each system, release or significant change requiring testing" -> Event Driven
+  OBG-537: "Before the engagement; verified before development begins and on change of environment or location" -> Event Driven
+  OBG-546: "For each change" -> Event Driven
+  OBG-551: "For each test data set; reviewed when the test, the system or the data changes" -> Event Driven
+  OBG-558: "For each audit or assurance activity involving development or test systems" -> Event Driven
+
+== New evidence rows merged (same obligation + type) (27)
+  OBG-314 System Configuration: rows 17, 18
+  OBG-356 System Configuration: rows 19, 20
+  OBG-364 System Configuration: rows 21, 22
+  OBG-381 System Configuration: rows 23, 24
+  OBG-412 System Configuration: rows 29, 30
+  OBG-231 Acknowledgement / Communication Record: rows 213, 214
+  OBG-352 Report: rows 358, 359
+  OBG-392 Document: rows 413, 414
+  OBG-534 Report: rows 623, 624
+  OBG-545 Document: rows 637, 638
+  OBG-282 Approval / Authorization Record: rows 115, 116
+  OBG-032 System Configuration: rows 13, 15
+  OBG-054 Document: rows 24, 25
+  OBG-067 Document: rows 26, 28
+  OBG-092 System Configuration: rows 35, 36
+  OBG-162 Document: rows 73, 74
+  OBG-263 System Configuration: rows 107, 108
+  OBG-279 Document: rows 111, 112
+  OBG-338 System Configuration: rows 131, 132
+  OBG-360 System Configuration: rows 139, 140
+  OBG-377 System Configuration: rows 145, 146
+  OBG-414 System Configuration: rows 151, 152
+  OBG-428 System Configuration: rows 157, 158
+  OBG-447 System Configuration: rows 163, 164
+  OBG-475 System Configuration: rows 171, 172
+  OBG-499 System Configuration: rows 175, 176
+  OBG-510 System Configuration: rows 179, 180
+
+== Evidence rows without obligation_evidence_id (insert candidates) (29)
+  State row 17 OBG-314 System Configuration  [workbook: keep out of import until reviewed]
+  State row 19 OBG-356 System Configuration  [workbook: keep out of import until reviewed]
+  State row 21 OBG-364 System Configuration  [workbook: keep out of import until reviewed]
+  State row 23 OBG-381 System Configuration  [workbook: keep out of import until reviewed]
+  State row 29 OBG-412 System Configuration  [workbook: keep out of import until reviewed]
+  Execution row 5 OBG-001 Document  [workbook: keep out of import until reviewed]
+  Execution row 13 OBG-012 Review / Assessment Record  [workbook: keep out of import until reviewed]
+  Execution row 213 OBG-231 Acknowledgement / Communication Record  [workbook: keep out of import until reviewed]
+  Execution row 358 OBG-352 Report  [workbook: keep out of import until reviewed]
+  Execution row 413 OBG-392 Document  [workbook: keep out of import until reviewed]
+  Execution row 623 OBG-534 Report  [workbook: keep out of import until reviewed]
+  Execution row 637 OBG-545 Document  [workbook: keep out of import until reviewed]
+  Event Response row 115 OBG-282 Approval / Authorization Record  [workbook: keep out of import until reviewed]
+  Constraint row 13 OBG-032 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 24 OBG-054 Document  [workbook: keep out of import until reviewed]
+  Constraint row 26 OBG-067 Document  [workbook: keep out of import until reviewed]
+  Constraint row 35 OBG-092 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 73 OBG-162 Document  [workbook: keep out of import until reviewed]
+  Constraint row 107 OBG-263 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 111 OBG-279 Document  [workbook: keep out of import until reviewed]
+  Constraint row 131 OBG-338 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 139 OBG-360 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 145 OBG-377 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 151 OBG-414 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 157 OBG-428 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 163 OBG-447 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 171 OBG-475 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 175 OBG-499 System Configuration  [workbook: keep out of import until reviewed]
+  Constraint row 179 OBG-510 System Configuration  [workbook: keep out of import until reviewed]

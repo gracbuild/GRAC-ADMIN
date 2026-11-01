@@ -27,7 +27,7 @@ public sealed record RepositoryScreen(string Key, string Title, string Descripti
         // The Practices - Obligation Mapping screen below still carries them;
         // it is a different screen and was left alone deliberately.
         new("obligations","Obligation Master","Reusable obligations with their evidence specifications and practice mappings","calendar-check",["ObligationName","EvidenceCount","MappingCount","Status"]),
-        new("obligation-mappings","Practices - Obligation Mapping","Mapped obligations grouped by Obligation; expand a row to see its Practice/Release mappings","list-tree",["ObligationName","ExecutionFrequency","AssuranceFrequency","RetentionPeriod","EvidenceCount","MappingCount","Status"]),
+        new("obligation-mappings","Practices - Obligation Mapping","Mapped obligations grouped by Practice; expand a row to see its Obligations and their Release / Statement mappings","list-tree",["PracticeName","ObligationCount","MappingCount","Status"]),
         // Event-driven assurance runtime (035/036).  One row per event that
         // occurred, with completion progress across its generated checklist.
         new("assurance-occurrences","Event Checklists","Assurance checklists raised each time a tracked event occurs","clipboard-check",["EventName","SubjectLabel","OccurredOn","NextDueOn","CompletedItems","PendingItems","OverdueItems","Status"]),
@@ -60,6 +60,11 @@ public sealed record RepositoryScreen(string Key, string Title, string Descripti
         // Administration) rather than in PracticeManagement: that module
         // only references GRAC_New.time_zone_master to feed a Location's
         // Time Zone dropdown, it does not manage the master itself.
-        new("time-zone-master","Time Zone Master","Standardized IANA time zones referenced by Location and other GRAC modules","clock",["TimeZoneName","IanaTimeZone","UtcOffset","Status"])
+        new("time-zone-master","Time Zone Master","Standardized IANA time zones referenced by Location and other GRAC modules","clock",["TimeZoneName","IanaTimeZone","UtcOffset","Status"]),
+        // Subscription Requests (068) -- organizations asking to subscribe to a
+        // Repository release (Practice Management > Add Release > Subscribe
+        // from Repository). Approve subscribes the organization; Reject keeps
+        // the request with its reason. Nothing is added or edited here.
+        new("subscription-requests","Subscription Requests","Organization requests to subscribe to Repository releases","bell",["Organization","Release","ReleaseCode","RequestedBy","RequestDate","Status","DecidedBy","DecisionDate"])
     ];
 }

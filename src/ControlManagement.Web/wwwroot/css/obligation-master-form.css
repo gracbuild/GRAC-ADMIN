@@ -239,10 +239,23 @@
    widths and the row-remove control are specific to this screen. */
 /* Four columns since Assurance Frequency was removed from this grid; the 22%
    it held is shared out so the widths still total 100%. */
-.omf-evidence-table col.omf-col-evtype    { width: 30%; }
-.omf-evidence-table col.omf-col-evret     { width: 26%; }
-.omf-evidence-table col.omf-col-evremarks { width: 38%; }
+/* Cadence (077) is a two-option select, so it needs far less room than the
+   text columns; the width comes out of Remarks, which has the most slack. */
+.omf-evidence-table col.omf-col-evtype    { width: 26%; }
+.omf-evidence-table col.omf-col-evcadence { width: 14%; }
+.omf-evidence-table col.omf-col-evret     { width: 24%; }
+.omf-evidence-table col.omf-col-evremarks { width: 30%; }
 .omf-evidence-table col.omf-col-evactions { width: 6%; }
+
+/* Secondary line under a card description: explains a rule, rather than
+   what the card is for. Quieter than the description above it. */
+.om-card-heading .omf-card-note {
+    margin-top: 4px;
+    color: #6b7a92;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+.om-card-heading .omf-card-note strong { color: #40506b; font-weight: 600; }
 
 .omf-evidence-table tbody td { padding: 6px 8px; vertical-align: middle; }
 .omf-evidence-table input[type="text"] {

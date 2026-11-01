@@ -59,6 +59,7 @@ DECLARE @by          NVARCHAR(100) = N'anoop.ps@soffit.in';
 DECLARE @hard_delete BIT           = 0;
 DECLARE @error       NVARCHAR(4000), @blocked NVARCHAR(4000);
 DECLARE @maps INT = 0, @pracs INT = 0;
+DECLARE @matched BIGINT = 0;
 
 CREATE TABLE #name(practice_name NVARCHAR(300) NOT NULL PRIMARY KEY);
 
@@ -259,7 +260,12 @@ FROM GRAC_New.requirement r
 JOIN #name n ON n.practice_name = r.requirement_name;
 CREATE UNIQUE CLUSTERED INDEX ux_target ON #target(requirement_id);
 
-PRINT CONCAT(N'Practices matched for rollback: ', (SELECT COUNT(*) FROM #target), N' of 186 in the sheet.');
+-- PRINT takes a scalar expression and nothing else -- a subquery here is
+-- Msg 1046, "Subqueries are not allowed in this context", at COMPILE time,
+-- so the whole batch dies before a single row is touched. Count into a
+-- variable first.
+SELECT @matched = COUNT_BIG(1) FROM #target;
+PRINT CONCAT(N'Practices matched for rollback: ', @matched, N' of 186 in the sheet.');
 
 IF @hard_delete = 1
 BEGIN

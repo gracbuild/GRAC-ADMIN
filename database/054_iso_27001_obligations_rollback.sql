@@ -63,6 +63,7 @@ DECLARE @by          NVARCHAR(100) = N'anoop.ps@soffit.in';
 DECLARE @hard_delete BIT           = 0;
 DECLARE @error   NVARCHAR(4000), @blocked NVARCHAR(4000);
 DECLARE @links INT=0, @evid INT=0, @detail INT=0, @maps INT=0, @parents INT=0;
+DECLARE @matched BIGINT = 0;
 
 CREATE TABLE #oname(obligation_name NVARCHAR(500) NOT NULL PRIMARY KEY);
 
@@ -640,7 +641,12 @@ FROM GRAC_New.requirement_obligation ro
 JOIN #oname n ON n.obligation_name = ro.obligation_name;
 CREATE UNIQUE CLUSTERED INDEX ux_otarget ON #otarget(obligation_id);
 
-PRINT CONCAT(N'Obligations matched for rollback: ', (SELECT COUNT(*) FROM #otarget), N' of 558 in the workbook.');
+-- PRINT takes a scalar expression and nothing else -- a subquery here is
+-- Msg 1046, "Subqueries are not allowed in this context", at COMPILE time,
+-- so the whole batch dies before a single row is touched. Count into a
+-- variable first.
+SELECT @matched = COUNT_BIG(1) FROM #otarget;
+PRINT CONCAT(N'Obligations matched for rollback: ', @matched, N' of 558 in the workbook.');
 
 IF @hard_delete = 1
 BEGIN

@@ -23,7 +23,24 @@
         <div class="om-form-grid om-form-grid-compact">
             <div class="form-field full">
                 <span class="form-field-label">Practice <span class="required">*</span></span>
-                <select id="om-requirement" name="requirementId" @(readonlyMode ? "disabled" : "") required></select>
+                @* Searchable Practice picker - same trigger + search + list pattern
+                   (and .practice-combo-* styles from repository-actions.css) as the
+                   Practices - Statement Mapping screen.  The <select> stays as the
+                   hidden value holder so the existing change -> loadMatrix flow is
+                   untouched. *@
+                <div class="practice-combo" id="omPracticeCombo">
+                    <button type="button" class="practice-combo-trigger" aria-haspopup="listbox" aria-expanded="false"
+                            aria-label="Practice" @(readonlyMode ? "disabled" : "")>
+                        <span class="practice-combo-value" data-practice-combo-value>-- Select Practice --</span>
+                        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="practice-combo-panel" hidden>
+                        <input type="search" class="practice-combo-search" placeholder="Type to search practice by code or name..."
+                               autocomplete="off" aria-label="Search practice" />
+                        <div class="practice-combo-options" role="listbox" aria-label="Practices"></div>
+                    </div>
+                </div>
+                <select id="om-requirement" name="requirementId" hidden aria-hidden="true" tabindex="-1" @(readonlyMode ? "disabled" : "") required></select>
             </div>
         </div>
     </section>
@@ -41,9 +58,9 @@
                    assuming the record is missing.  The rule itself lives in
                    isObligationEligible() in obligation-mapping-form.js. *@
                 <p class="om-card-note">
-                    Each row lists the obligations mapped to a source statement of that
-                    <strong>release</strong>, on the Obligation Master screen. Obligations with
-                    no source statement mapped are shown on every row.
+                    Each row lists only the obligations mapped to that row's
+                    <strong>source statement</strong> on the Obligation Master screen.
+                    Obligations with no source statement mapped are not listed.
                 </p>
             </div>
         </div>

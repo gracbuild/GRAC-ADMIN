@@ -1,4 +1,4 @@
-namespace ControlManagement.Api.Services;
+﻿namespace ControlManagement.Api.Services;
 
 // -----------------------------------------------------------------------------
 // Declarative sheet schema for the bulk upload workbook.
@@ -83,13 +83,13 @@ public static class BulkUploadSchema
             }),
 
         new BulkSheet("SourceStatement", "Source Statement", "framework-statements",
-            "Regulatory statements captured under source structure nodes. statementReference is unique within a release.",
+            "Regulatory statements captured under source structure nodes. statementReference is unique under its structureNodeReference (migration 061) - two nodes in one release may each carry the same reference.",
             new BulkColumn[]
             {
                 new("artifactCode",           "artifactCode",           true,  BulkColumnType.Text,    100),
                 new("versionNo",              "versionNo",              true,  BulkColumnType.Text,    80),
                 new("structureNodeReference", "structureNodeReference", true,  BulkColumnType.Text,    160, "Must match a nodeReference in the same release (from SourceStructure)."),
-                new("classificationCode",     "classificationCode",     false, BulkColumnType.Text,    80,  "Optional. Must match an existing classification in the release when provided."),
+                new("classificationCode",     "classificationCode",     false, BulkColumnType.Text,    400, "Optional. One or more classification codes, separated by | ; or , (079). Each must match an active classification in the release."),
                 new("statementReference",     "statementReference",     true,  BulkColumnType.Text,    160),
                 new("statementTitle",         "statementTitle",         false, BulkColumnType.Text,    500),
                 new("statementText",          "statementText",          true,  BulkColumnType.Text,    4000),
@@ -143,7 +143,7 @@ public static class BulkUploadSchema
             {
                 new("artifactCode",       "artifactCode",       true, BulkColumnType.Text, 100),
                 new("versionNo",          "versionNo",          true, BulkColumnType.Text, 80),
-                new("statementReference", "statementReference", true, BulkColumnType.Text, 160, "Must match a statementReference in the same release."),
+                new("statementReference", "statementReference", true, BulkColumnType.Text, 160, "Must match exactly one statementReference in the same release. Rejected if ambiguous - see the SourceStatement sheet note."),
                 new("requirementCode",    "requirementCode",    true, BulkColumnType.Text, 100, "Must match an existing active Practice/Requirement.")
             }),
 
@@ -155,7 +155,7 @@ public static class BulkUploadSchema
                 new("targetRequirementCode","targetRequirementCode",true, BulkColumnType.Text, 100, "Existing Practice/Requirement code."),
                 new("targetArtifactCode",   "targetArtifactCode",   true, BulkColumnType.Text, 100),
                 new("targetVersionNo",      "targetVersionNo",      true, BulkColumnType.Text, 80),
-                new("targetStatementReference","targetStatementReference",false, BulkColumnType.Text, 160, "Optional Source Statement scope inside the target release.")
+                new("targetStatementReference","targetStatementReference",false, BulkColumnType.Text, 160, "Optional Source Statement scope inside the target release. Rejected if the reference matches statements under more than one node.")
             })
     ];
 

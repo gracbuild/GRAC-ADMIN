@@ -159,6 +159,14 @@
                 <p>
                     Evidence specifications owned by this obligation. One row per Evidence Type.
                 </p>
+                @* Says what Cadence decides, because it is not obvious from the
+                   column name and it is the only field here with a consequence
+                   outside this screen. *@
+                <p class="omf-card-note">
+                    <strong>Recurring</strong> evidence must be produced again each cycle, so a
+                    scheduled task can require it. <strong>One-time</strong> evidence was collected
+                    once and is not asked for again.
+                </p>
             </div>
             @if (!readonlyMode)
             {
@@ -175,8 +183,13 @@
                    evidence row gave the same fact two owners.  The stored
                    frequency_id on existing evidence rows is left untouched and
                    still round-trips through the payload. *@
+                @* Cadence (077) sits second, right after the type: whether a
+                   piece of proof is produced again every cycle is part of what
+                   it IS, and it decides whether a scheduled task may insist on
+                   it. Retention is a consequence and reads better after. *@
                 <colgroup>
                     <col class="omf-col-evtype">
+                    <col class="omf-col-evcadence">
                     <col class="omf-col-evret">
                     <col class="omf-col-evremarks">
                     <col class="omf-col-evactions">
@@ -184,13 +197,14 @@
                 <thead>
                     <tr>
                         <th>Evidence Type</th>
+                        <th>Cadence</th>
                         <th>Retention Period</th>
                         <th>Remarks</th>
                         <th aria-label="Actions"></th>
                     </tr>
                 </thead>
                 <tbody id="omf-evidence-body">
-                    <tr><td colspan="4" class="empty">No evidence rows yet.</td></tr>
+                    <tr><td colspan="5" class="empty">No evidence rows yet.</td></tr>
                 </tbody>
             </table>
         </div>

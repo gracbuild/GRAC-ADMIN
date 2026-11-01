@@ -33,13 +33,20 @@
     let requirementOptions = [];
     let obligationOptions = [];
     let obligationLabelById = new Map();
-    // Source Statement eligibility (056).  obligationId -> Set<releaseId> of the
-    // releases the obligation declared source statements against, from
-    // 'obligation-statement-releases'.  An obligation that mapped no statements
-    // is simply absent from this map, and absent means UNRESTRICTED -- it keeps
-    // appearing on every row, which is what stops this feature from hiding
-    // every obligation created before it existed.
+    // Source Statement eligibility (056 / 074).  Built from
+    // 'obligation-statement-releases':
+    //   statementsByObligation: obligationId -> Set<frameworkStatementId>
+    //   releasesByObligation:   obligationId -> Set<releaseId>  (fallback when
+    //                           the proc predates 074 and sends no statement id)
+    // An obligation that mapped no source statement is absent from both maps
+    // and is NOT offered on any row -- a row only lists the obligations mapped
+    // to that row's statement on the Obligation Master screen.
+    let statementsByObligation = new Map();
     let releasesByObligation = new Map();
+    let hasStatementLevelData = false;
+    // True only when the eligibility read itself failed; the picker then
+    // shows every obligation rather than an empty list.
+    let eligibilityUnavailable = false;
     let matrixRows = [];
     // Live selection state per matrix row: rowIndex -> Array<string obligationId>.
     // Populated on load from MappedObligationIdsCsv and mutated in place as the
@@ -65,6 +72,7 @@
 
     async function init() {
         await Promise.all([loadRequirements(), loadObligationLookup(), loadStatementEligibility()]);
+        initPracticeCombo();
 
         let initialRequirementId = String(ctx.requirementId || "");
         if (ctx.id && !initialRequirementId) {
@@ -77,6 +85,7 @@
         }
         if (initialRequirementId) {
             requirementSelect.value = initialRequirementId;
+            syncPracticeComboLabel();
             await loadMatrix(initialRequirementId);
         }
 
@@ -127,6 +136,109 @@
             .join("");
     }
 
+    /* ---------- searchable Practice picker ----------
+       A plain <select> got hard to use as the practice list grew.  Mirrors
+       initPracticeCombo() in repository.js (Practices - Statement Mapping):
+       trigger + search box + filtered list, with the hidden <select> kept as
+       the value holder - picking sets its value and fires "change", so the
+       existing loadMatrix flow is unchanged. */
+    const PRACTICE_COMBO_MAX_OPTIONS = 200;
+
+    function syncPracticeComboLabel() {
+        const combo = document.querySelector("#omPracticeCombo");
+        if (!combo) return;
+        const item = requirementOptions.find(o => o.value === String(requirementSelect.value));
+        const valueEl = combo.querySelector("[data-practice-combo-value]");
+        const trigger = combo.querySelector(".practice-combo-trigger");
+        valueEl.textContent = item ? item.label : "-- Select Practice --";
+        trigger.title = item ? item.label : "";
+    }
+
+    function initPracticeCombo() {
+        const combo = document.querySelector("#omPracticeCombo");
+        if (!combo) return;
+        const trigger = combo.querySelector(".practice-combo-trigger");
+        const panelEl = combo.querySelector(".practice-combo-panel");
+        const search = combo.querySelector(".practice-combo-search");
+        const host = combo.querySelector(".practice-combo-options");
+        let activeIndex = -1;
+        syncPracticeComboLabel();
+        if (readonly) return;
+
+        const isOpen = () => !panelEl.hidden;
+        const optionButtons = () => Array.from(host.querySelectorAll(".practice-combo-option"));
+        function setActive(index) {
+            const buttons = optionButtons();
+            if (!buttons.length) { activeIndex = -1; return; }
+            activeIndex = Math.max(0, Math.min(index, buttons.length - 1));
+            buttons.forEach((btn, i) => btn.classList.toggle("is-active", i === activeIndex));
+            buttons[activeIndex].scrollIntoView({ block: "nearest" });
+        }
+        function renderOptions() {
+            const query = search.value.trim().toLowerCase();
+            const items = requirementOptions;
+            const matches = query ? items.filter(o => o.label.toLowerCase().includes(query)) : items;
+            activeIndex = -1;
+            if (!items.length) { host.innerHTML = `<p class="practice-combo-empty">No practices available.</p>`; return; }
+            if (!matches.length) { host.innerHTML = `<p class="practice-combo-empty">No practice matches "${escapeHtml(search.value.trim())}".</p>`; return; }
+            const shown = matches.slice(0, PRACTICE_COMBO_MAX_OPTIONS);
+            const more = matches.length - shown.length;
+            const current = String(requirementSelect.value);
+            host.innerHTML = shown.map(o =>
+                `<button type="button" class="practice-combo-option${o.value === current ? " is-selected" : ""}" role="option"
+                         aria-selected="${o.value === current}" data-practice-value="${escapeHtml(o.value)}"
+                         title="${escapeHtml(o.label)}">${escapeHtml(o.label)}</button>`).join("")
+                + (more > 0 ? `<p class="practice-combo-more">${more} more match${more === 1 ? "" : "es"} - keep typing to narrow the list.</p>` : "");
+        }
+        function open() {
+            panelEl.hidden = false;
+            combo.classList.add("is-open");
+            trigger.setAttribute("aria-expanded", "true");
+            search.value = "";
+            renderOptions();
+            search.focus();
+        }
+        function close(focusTrigger = false) {
+            if (!isOpen()) return;
+            panelEl.hidden = true;
+            combo.classList.remove("is-open");
+            trigger.setAttribute("aria-expanded", "false");
+            if (focusTrigger) trigger.focus();
+        }
+        function pick(value) {
+            close(true);
+            if (String(requirementSelect.value) === String(value)) return;
+            requirementSelect.value = String(value);
+            syncPracticeComboLabel();
+            requirementSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+
+        trigger.addEventListener("click", () => (isOpen() ? close() : open()));
+        trigger.addEventListener("keydown", event => {
+            if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
+        });
+        search.addEventListener("input", renderOptions);
+        search.addEventListener("keydown", event => {
+            if (event.key === "ArrowDown") { event.preventDefault(); setActive(activeIndex + 1); }
+            else if (event.key === "ArrowUp") { event.preventDefault(); setActive(activeIndex - 1); }
+            else if (event.key === "Enter") {
+                event.preventDefault();
+                const buttons = optionButtons();
+                const target = buttons[activeIndex] || (buttons.length === 1 ? buttons[0] : null);
+                if (target) pick(target.dataset.practiceValue);
+            }
+            else if (event.key === "Escape") { event.preventDefault(); close(true); }
+            else if (event.key === "Tab") close();
+        });
+        host.addEventListener("click", event => {
+            const option = event.target.closest("[data-practice-value]");
+            if (option) pick(option.dataset.practiceValue);
+        });
+        document.addEventListener("mousedown", event => {
+            if (!combo.contains(event.target)) close();
+        });
+    }
+
     async function loadObligationLookup() {
         const result = await fetchJson(`${buildBaseUrl()}/lookups`);
         const rows = apiData(result);
@@ -155,16 +267,29 @@
     async function loadStatementEligibility() {
         try {
             const rows = await fetchRows("obligation-statement-releases", { status: "" });
+            statementsByObligation = new Map();
             releasesByObligation = new Map();
+            hasStatementLevelData = false;
+            eligibilityUnavailable = false;
             for (const row of rows) {
                 const obligationId = String(row.ObligationId ?? row.obligationId ?? "");
                 const releaseId = String(row.ReleaseId ?? row.releaseId ?? "");
-                if (!obligationId || !releaseId) continue;
-                if (!releasesByObligation.has(obligationId)) releasesByObligation.set(obligationId, new Set());
-                releasesByObligation.get(obligationId).add(releaseId);
+                const statementId = String(row.FrameworkStatementId ?? row.frameworkStatementId ?? "");
+                if (!obligationId) continue;
+                if (statementId) {
+                    hasStatementLevelData = true;
+                    if (!statementsByObligation.has(obligationId)) statementsByObligation.set(obligationId, new Set());
+                    statementsByObligation.get(obligationId).add(statementId);
+                }
+                if (releaseId) {
+                    if (!releasesByObligation.has(obligationId)) releasesByObligation.set(obligationId, new Set());
+                    releasesByObligation.get(obligationId).add(releaseId);
+                }
             }
         } catch {
+            statementsByObligation = new Map();
             releasesByObligation = new Map();
+            eligibilityUnavailable = true;
         }
     }
 
@@ -177,10 +302,26 @@
     // Unmapped obligations pass everything.  That is the whole backward
     // compatibility story: mapping statements NARROWS the picker, mapping none
     // leaves it exactly as it was.
-    function isObligationEligible(obligationId, releaseId) {
-        const releases = releasesByObligation.get(String(obligationId));
-        if (!releases || releases.size === 0) return true;
-        return releases.has(String(releaseId));
+    //
+    // 074: statement level and strict.  A row (one Practice-linked Framework
+    // Statement) offers only the obligations whose source statements, on the
+    // Obligation Master screen, include that exact statement.  Obligations
+    // with no source statement are not offered anywhere.  If the database
+    // proc has not been upgraded to 074 yet (no FrameworkStatementId in the
+    // read), the same strict rule is applied at release level instead.
+    function isObligationEligible(obligationId, row) {
+        if (eligibilityUnavailable) return true;
+        const id = String(obligationId);
+        if (hasStatementLevelData) {
+            const statements = statementsByObligation.get(id);
+            return !!statements && statements.has(rowStatementId(row));
+        }
+        const releases = releasesByObligation.get(id);
+        return !!releases && releases.has(rowReleaseId(row));
+    }
+
+    function rowStatementId(row) {
+        return String(row?.FrameworkStatementId ?? row?.frameworkStatementId ?? "");
     }
 
     function rowReleaseId(row) {
@@ -373,8 +514,8 @@
     function renderComboOptions(index, selectedIds) {
         const ids = selectedIds || rowSelections[index] || [];
         const query = comboQuery.trim().toLowerCase();
-        const releaseId = rowReleaseId(matrixRows[index]);
-        const eligible = obligationOptions.filter(o => isObligationEligible(o.value, releaseId));
+        const matrixRow = matrixRows[index];
+        const eligible = obligationOptions.filter(o => isObligationEligible(o.value, matrixRow));
         const available = eligible.filter(o => !ids.includes(o.value));
         const matches = query
             ? available.filter(o => o.label.toLowerCase().includes(query))
@@ -385,11 +526,11 @@
         // maker hunting through the obligation library for a record that is
         // there but filtered out.
         if (eligible.length === 0)
-            return `<p class="om-combo-empty">No obligation is mapped to a source statement of this release. Map this release's statements on the Obligation Master screen to list it here.</p>`;
+            return `<p class="om-combo-empty">No obligation is mapped to this source statement. Map this statement to the obligation on the Obligation Master screen to list it here.</p>`;
         if (available.length === 0)
-            return `<p class="om-combo-empty">Every obligation available for this release is already mapped on this row.</p>`;
+            return `<p class="om-combo-empty">Every obligation mapped to this statement is already selected on this row.</p>`;
         if (matches.length === 0)
-            return `<p class="om-combo-empty">No obligation for this release matches "${escapeHtml(comboQuery.trim())}".</p>`;
+            return `<p class="om-combo-empty">No obligation for this statement matches "${escapeHtml(comboQuery.trim())}".</p>`;
 
         const shown = matches.slice(0, COMBO_MAX_OPTIONS);
         const more = matches.length - shown.length;
@@ -430,7 +571,10 @@
         const row = matrixRows[rowIndex];
         if (!row) return;
         // Replace only the obligation cell so the rest of the row stays put.
-        const tr = matrixBody.querySelectorAll("tr")[rowIndex];
+        // Direct children only: an expanded/hidden preview card carries its
+        // own evidence <table>, so querySelectorAll("tr") would also count
+        // those nested rows and point every later matrix row at the wrong tr.
+        const tr = matrixBody.querySelectorAll(":scope > tr")[rowIndex];
         if (!tr) return;
         // Build a temporary tr just to lift the fresh cell markup out of it.
         const tmp = document.createElement("tbody");
@@ -545,9 +689,10 @@
         const detailsBody = evidence.length === 0
             ? `<p class="om-preview-empty">No evidence rows configured for this Obligation.</p>`
             : `<table class="om-preview-evidence-table">
-                <thead><tr><th>Evidence Type</th><th>Assurance Frequency</th><th>Retention Period</th><th>Remarks</th></tr></thead>
+                <thead><tr><th>Evidence Type</th><th>Cadence</th><th>Assurance Frequency</th><th>Retention Period</th><th>Remarks</th></tr></thead>
                 <tbody>${evidence.map(e => `<tr>
                     <td>${escapeHtml(e.EvidenceType || "")}</td>
+                    <td>${escapeHtml(e.EvidenceCadenceLabel || e.EvidenceCadence || "")}</td>
                     <td>${escapeHtml(e.Frequency || "")}</td>
                     <td>${escapeHtml(e.RetentionRequirement || "")}</td>
                     <td>${escapeHtml(e.Remarks || "")}</td>

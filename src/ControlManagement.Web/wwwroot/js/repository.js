@@ -21,6 +21,62 @@
   const backButton = document.querySelector("#backToParent");
   const gridPagerHost = document.querySelector("#gridPager");
   const query = new URLSearchParams(window.location.search);
+  // Filter selection, remembered in sessionStorage.
+  //
+  // Every drill-down, form open and Back on this screen is a real page
+  // navigation (window.location.assign), so nothing in `state` survives them.
+  // A manual filter choice used to live only in the <select>, which meant it
+  // was gone the moment the user clicked into a row and came back -- the
+  // populate* functions below then reset the dropdown to "All", and with
+  // Authority cleared the Artifact list came back empty.
+  //
+  // NOT the query string. Every other navigation on this screen travels as
+  // `?code=`, an AES envelope that NavigationContextProtector binds to the
+  // session token with a nonce and a 30-minute expiry, precisely so record
+  // ids never reach the address bar. Raw ?artifactId=3 would undo that: the
+  // id would leak into browser history, proxy and server access logs, the
+  // Referer header, bookmarks and any shared screenshot. It is not a
+  // privilege question -- the gateway re-checks session and permission on
+  // every query, and editing the number does no more than the dropdown
+  // already allows -- but it is exactly the exposure the protector exists to
+  // avoid.
+  //
+  // sessionStorage keeps it out of all of those. It is per-tab UI state, not
+  // a shareable link, which is what a sticky filter actually is. It also has
+  // no expiry, so the selection survives as long as the tab does -- the
+  // encrypted code could not promise that, since it dies after 30 minutes.
+  //
+  // `?code=` still wins where it is present: that is an explicit drill-down
+  // into one parent's children and must not be overridden by a stale filter.
+  const FILTER_STORE_KEY = `cm.repository.filters.${cmScreen.Key}`;
+  // Wrapped: sessionStorage throws on access in a few browser configurations
+  // (site data blocked, some private modes). A remembered filter is a
+  // convenience, so losing it must never stop the screen from rendering.
+  function readFilterStore() {
+    try {
+      const raw = window.sessionStorage.getItem(FILTER_STORE_KEY);
+      const saved = raw ? JSON.parse(raw) : null;
+      return {
+        authorityId: String(saved?.authorityId || ""),
+        artifactId:  String(saved?.artifactId  || ""),
+        releaseId:   String(saved?.releaseId   || "")
+      };
+    } catch { return { authorityId: "", artifactId: "", releaseId: "" }; }
+  }
+  function writeFilterStore() {
+    try {
+      window.sessionStorage.setItem(FILTER_STORE_KEY, JSON.stringify({
+        authorityId: authoritySelect.hidden ? "" : authoritySelect.value || "",
+        artifactId:  artifactSelect.hidden  ? "" : artifactSelect.value  || "",
+        releaseId:   releaseSelect.hidden   ? "" : releaseSelect.value   || ""
+      }));
+    } catch { /* storage unavailable -- the filter simply will not persist */ }
+  }
+  const filterSeed = readFilterStore();
+  // The seed applies to the first render only. After that the <select>s are
+  // the single source of truth, so a cascade reset (pick a new Artifact ->
+  // clear Release) is never fought by a stale seed value.
+  let seedingFilters = true;
   // Screens whose stored procedures already accept page/pageSize and return a
   // TotalCount row.  Everything else is paged client-side over the records the
   // API returned — same control, same look, same behaviour.
@@ -47,7 +103,7 @@
   const approvalAreas = new Set(["changes", "impact-analysis", "change-management"]);
   // Read-only screens: their records are never edited from the dialog, so the
   // View dialog must not offer an Edit button.
-  const nonEditableAreas = new Set(["change-management", "audit-trace", "assurance-version-history"]);
+  const nonEditableAreas = new Set(["change-management", "audit-trace", "assurance-version-history", "subscription-requests"]);
   // ---------------------------------------------------------------- paging --
   // One pager instance drives every screen.  Server-paged screens reload from
   // the API on change; client-paged screens simply re-render the current rows.
@@ -122,7 +178,7 @@
     // depends on the grid's Release filter.  It is locked (read-only) for
     // Add Child Node and for Edit / View -- see openForm().
     "source-structure": [select("releaseId","Release","releases",true),select("nodeType","Node Type","node-types",true),text("reference","Node Reference",true),text("title","Node Title",true),area("description","Description"),select("status","Status","status-repository",true)],
-    "framework-statements": [select("releaseId","Release","releases",true),{ name:"structureNodeId", label:"Source Structure", type:"source-tree", required:true, full:true },select("classificationId","Statement Classification","statement-classifications"),text("statementReference","Statement Reference",true),text("statementTitle","Statement Title"),area("statementText","Statement Text",true),text("remarks","Remarks"),select("status","Status","status-repository",true)],
+    "framework-statements": [select("releaseId","Release","releases",true),{ name:"structureNodeId", label:"Source Structure", type:"source-tree", required:true, full:true },select("classificationIds","Statement Classification","statement-classifications",false,{ multiple:true, compact:true, search:true }),text("statementReference","Statement Reference",true),text("statementTitle","Statement Title"),area("statementText","Statement Text",true),text("remarks","Remarks"),select("status","Status","status-repository",true)],
     "controls": [text("code","Code",true),text("name","Name",true),area("description","Description"),area("objective","Objective"),select("domainId","Domain","control-domains",false,{ addButton:"Add New Domain" }),select("subDomainId","Sub Domain","control-sub-domains",false,{ addButton:"Add New Sub Domain" }),tags("keywords","Keywords",false,{ placeholder:"MFA, privileged access, password, authentication" }),select("status","Status","status-repository",true)],
     // Practice Code is generated by the save procedure (PR-001, PR-002, ...).
     // formSchema() drops it on Add; on Edit / View it is shown read-only.
@@ -169,6 +225,8 @@
     // ianaTimeZone is the authoritative identifier (058's own note: never
     // treat utcOffset as the primary value, since DST changes it through
     // the year); utcOffset here is only ever the display label.
+    // Subscription Requests (068): read-only record for the View dialog.
+    "subscription-requests": [text("Organization","Organization"),text("OrganizationCode","Organization Code"),text("Release","Release / Framework"),text("ReleaseCode","Release Code / Version"),text("Publisher","Source / Publisher"),text("ReleaseStatus","Release Status"),text("RequestedBy","Requested By"),text("RequestDate","Request Date"),text("Status","Status"),text("DecidedBy","Approved / Rejected By"),text("DecisionDate","Decision Date"),area("DecisionRemark","Decision Remarks")],
     "time-zone-master": [text("timeZoneName","Time Zone Name",true,{ placeholder:"India Standard Time" }),text("ianaTimeZone","IANA Time Zone",true,{ placeholder:"Asia/Kolkata" }),text("utcOffset","UTC Offset",true,{ placeholder:"UTC+05:30" }),area("remarks","Remarks"),select("status","Status","status-repository",true)]
   };
   const entityLabels = {
@@ -213,7 +271,8 @@
     "assurance-starter-templates": { singular: "Starter Assurance Template", add: "Add Starter Template", edit: "Edit Starter Template", view: "View Starter Template", saved: "Starter template saved successfully." },
     "assurance-version-history": { singular: "Version History Entry", add: "Add Entry", edit: "Edit Entry", view: "View Entry", saved: "Version history entry saved successfully." },
     "sla-master": { singular: "SLA", add: "Add SLA", edit: "Edit SLA", view: "View SLA", saved: "SLA saved successfully." },
-    "time-zone-master": { singular: "Time Zone", add: "Add Time Zone", edit: "Edit Time Zone", view: "View Time Zone", saved: "Time zone saved successfully." }
+    "time-zone-master": { singular: "Time Zone", add: "Add Time Zone", edit: "Edit Time Zone", view: "View Time Zone", saved: "Time zone saved successfully." },
+    "subscription-requests": { singular: "Subscription Request", add: "Add Subscription Request", edit: "Edit Subscription Request", view: "View Subscription Request", saved: "Subscription request saved successfully." }
   };
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" })[char]);
   // Resolved against the application root (see gracUrl in site.js).
@@ -227,7 +286,7 @@
   const badgeTone = value => {
     const text = String(value || "").trim().toLowerCase();
     if (["inactive", "retired", "archived", "rejected", "cancelled", "canceled"].includes(text)) return " badge-muted";
-    if (["pending approval", "draft", "review", "in review", "sent back"].includes(text)) return " badge-pending";
+    if (["pending approval", "pending", "draft", "review", "in review", "sent back"].includes(text)) return " badge-pending";
     return "";
   };
   const badge = value => `<span class="badge${badgeTone(value)}">${escapeHtml(value)}</span>`;
@@ -278,7 +337,7 @@
       artifact: "artifactId", artifactid: "artifactId", release: "releaseId", releaseid: "releaseId",
       sourcestucture: "structureNodeId", sourcestructure: "structureNodeId", statementreference: "statementReference",
       statementtitle: "statementTitle", statementtext: "statementText", statementtype: "statementType",
-      statementclassification: "classificationId", displayorder: "displayOrder", domain: "domainId",
+      statementclassification: "classificationIds", displayorder: "displayOrder", domain: "domainId",
       subdomain: "subDomainId", practice: "requirementId", obligationname: "obligationText",
       executionfrequency: "frequencyType", evidencerequirement: "evidenceRequirement",
       retentionrequirement: "retentionRequirement", effectivedate: "effectiveDate", enddate: "endDate",
@@ -299,6 +358,17 @@
     if (column === "Status" || column === "Severity" || column === "LifecycleStatus") return badge(value);
     if (cmScreen.Key === "releases" && (column === "EffectiveDate" || column === "EndDate")) return escapeHtml(formatDateOnly(value));
     if (column === "ChangedOn" || column === "SubmittedOn" || column === "CheckedOn" || column === "EnteredDt" || column.endsWith("Date") || column.endsWith("Dt")) return escapeHtml(formatIstDateTime(value));
+    // The header reads "Release / Framework" but the cell carried only the
+    // version -- "2022", "6th Edition" -- which names nothing once two
+    // frameworks share a version number, and two of them already do.  The
+    // read returns ArtifactCode alongside, and the Release picker on the
+    // form shows "ISO-27001 / 2022", so show the same thing here.
+    //
+    // Scoped by screen on purpose: subscription-requests also has a Release
+    // column, but it carries the artifact name already and has its own
+    // ReleaseCode column beside it.
+    if (column === "Release" && cmScreen.Key === "statement-classifications")
+      return escapeHtml([row.ArtifactCode || row.Artifact || "", value].filter(Boolean).join(" / "));
     return escapeHtml(value);
   };
   const standardFrequencyMap = {
@@ -468,20 +538,35 @@
   function classificationReleaseId() {
     return document.querySelector("#field-releaseId")?.value || releaseSelect.value || "";
   }
+  // 079: multiple classifications per statement.  `selected` is the comma
+  // separated ClassificationIds the read returns; a bare single id and an
+  // array both work, so a caller left on the old shape still highlights
+  // the right option instead of showing the statement as unclassified.
+  //
+  // The "None" option is gone.  In a multiple list it is not an option but
+  // a contradiction -- picking it next to a real classification says two
+  // opposite things -- and selecting nothing already means none.
   async function refreshStatementClassificationOptions(selected = "", readonly = false) {
-    const select = document.querySelector("#field-classificationId");
-    if (!select) return;
-    const wrapper = select.closest(".form-field");
+    const combo = document.querySelector("#field-classificationIds");
+    if (!combo) return;
+    const wrapper = combo.closest(".form-field");
     const releaseId = classificationReleaseId();
     if (wrapper) wrapper.hidden = false;
     const items = releaseId ? await fetchRows("statement-classifications", { releaseId, status: "Active" }) : [];
     if (!items.length) {
-      select.innerHTML = `<option value="">No classifications configured</option>`;
-      select.disabled = true;
+      setCheckboxComboOptions(combo, [], [], true);
+      combo.querySelector("[data-checkbox-combo-summary]").textContent =
+        releaseId ? "No classifications configured" : "Select a Release first";
       return;
     }
-    select.disabled = readonly;
-    select.innerHTML = `<option value="">None</option>${items.map(item => `<option value="${escapeHtml(item.Id)}"${String(item.Id) === String(selected) ? " selected" : ""}>${escapeHtml(item.ClassificationName || item.Name || `Classification #${item.Id}`)}</option>`).join("")}`;
+    // Accepts the comma separated ClassificationIds the read returns, an
+    // array, or a bare single id, so a caller still on the pre-079 shape
+    // highlights the right boxes rather than showing it as unclassified.
+    const chosen = (Array.isArray(selected) ? selected : String(selected ?? "").split(","))
+      .map(part => String(part).trim()).filter(Boolean);
+    setCheckboxComboOptions(combo,
+      items.map(item => ({ value: item.Id, label: item.ClassificationName || item.Name || `Classification #${item.Id}` })),
+      chosen, readonly);
   }
   function buildTree(records) {
     const map = new Map(records.map(row => [String(row.Id), { row, children: [] }]));
@@ -499,11 +584,17 @@
     sort(roots);
     return roots;
   }
-  function flattenTree(records, includeCollapsed = false) {
+  // `collapsed` defaults to the grid's own state.collapsed, which is what every
+  // list screen wants.  Screens that keep their own collapse set -- the
+  // Practices - Statement Mapping trees, which track sourceMapState.collapsed --
+  // must pass it: without the parameter this read state.collapsed while the
+  // chevron handler wrote to sourceMapState.collapsed, so the icon flipped
+  // between right and down and the children never moved.
+  function flattenTree(records, includeCollapsed = false, collapsed = state.collapsed) {
     const output = [];
     const walk = (items, depth) => items.forEach(item => {
       output.push({ row: item.row, depth, hasChildren: item.children.length > 0 });
-      if (includeCollapsed || !state.collapsed.has(String(item.row.Id))) walk(item.children, depth + 1);
+      if (includeCollapsed || !collapsed.has(String(item.row.Id))) walk(item.children, depth + 1);
     });
     walk(buildTree(records), 0);
     return output;
@@ -955,8 +1046,16 @@
     if (!id && activeKey === "statement-classifications" && releaseSelect.value && !record.releaseId && !record.ReleaseId) {
       record.releaseId = releaseSelect.value;
     }
-    if (activeKey === "statement-classifications" && record.ClassificationScheme && !record.scheme) {
-      record.scheme = record.ClassificationScheme;
+    // cm_get_repository projects this row as ClassificationScheme /
+    // ClassificationName, but the form fields are "scheme" and "name", and
+    // valueOf only tries the field name and its capitalised form -- so both
+    // came back empty on View and Edit while Description, whose alias happens
+    // to match, filled in correctly.  Scheme already had this line; name did
+    // not, which is why an existing classification opened with its name blank
+    // and an Update then tried to save an empty required field.
+    if (activeKey === "statement-classifications") {
+      if (!record.scheme && record.ClassificationScheme) record.scheme = record.ClassificationScheme;
+      if (!record.name && record.ClassificationName) record.name = record.ClassificationName;
     }
     // Source Structure: the Release is only selectable when adding a ROOT node.
     // A child node always belongs to its parent's release, and moving an
@@ -1007,7 +1106,10 @@
       }
       if (activeKey === "framework-statements") {
         await loadFrameworkStatementSourceTree(document.querySelector("#field-releaseId")?.value || "", record.StructureNodeId || record.structureNodeId || "", readonly);
-        await refreshStatementClassificationOptions(record.ClassificationId || record.classificationId || "", readonly);
+        // 079: ClassificationIds (comma separated) first, the pre-079 single
+        // ClassificationId as a fallback.
+        await refreshStatementClassificationOptions(
+          record.ClassificationIds ?? record.classificationIds ?? record.ClassificationId ?? record.classificationId ?? "", readonly);
         initializeStatementReferenceAutoState();
       }
       if (activeKey === "statement-classifications" && (state.navigationContext?.filterType === "Release" || state.formContext.releaseId || state.formContext.ReleaseId)) {
@@ -1802,7 +1904,9 @@
     }
     const visibleNodes = search ? includeAncestors(requirementMapState.nodes, matchingNodeIds) : requirementMapState.nodes;
     const hierarchy = requirementMappingHierarchy(visibleNodes);
-    const flat = flattenTree(hierarchy);
+    // requirementMapState.collapsed, not the grid's state.collapsed -- the
+    // chevron handler writes to the former. See flattenTree.
+    const flat = flattenTree(hierarchy, false, requirementMapState.collapsed);
     const html = flat.map(({ row, depth, hasChildren }) => {
       const nodeId = String(row.Id);
       const collapsed = requirementMapState.collapsed.has(nodeId);
@@ -2195,7 +2299,7 @@
   }
   async function approve(id) {
     const scope = bundleScopeNote(id);
-    const comments = await appPrompt(`${scope}Approval comments are optional.`, { title: scope ? "Approve Linked Changes" : "Approve Change", confirmText: "Approve" });
+    const comments = await appPrompt(`${scope}Approval comments are optional.`, { title: scope ? "Approve Linked Changes" : cmScreen.Key === "subscription-requests" ? "Approve Subscription Request" : "Approve Change", confirmText: "Approve" });
     if (comments === null) return;
     try {
       await fetchJson(`${cmApi}/${cmScreen.Key}/${id}/approve`, { method:"POST", headers:{ "Content-Type":"application/json", "X-CSRF-TOKEN":csrfToken }, body:JSON.stringify({ comments }) });
@@ -2249,6 +2353,12 @@
       const deleteAction = statusToggleAction(id);
       return `${childAction}${statementAction}<button type="button" class="action-menu-item" data-action="view" data-id="${id}"><i class="fa-solid fa-eye"></i> View Source Node</button>${editAction}${deleteAction}`;
     }
+    if (cmScreen.Key === "obligation-mappings" && kind === "practice") {
+      // Practice parent row: the mapping form is keyed by Practice, so both
+      // actions open it with requirementId (not an obligation / mapping id).
+      const editAction = permissions.has("EDIT") ? `<button type="button" class="action-menu-item" data-action="practice-mapping-edit" data-id="${id}"><i class="fa-solid fa-pen"></i> Edit Practice-Obligation Mapping</button>` : "";
+      return `<button type="button" class="action-menu-item" data-action="practice-mapping-view" data-id="${id}"><i class="fa-solid fa-eye"></i> View Practice-Obligation Mapping</button>${editAction}`;
+    }
     if (cmScreen.Key === "obligations" && kind === "requirement") {
       return permissions.has("EDIT") ? `<button type="button" class="action-menu-item" data-action="obligations" data-id="${id}"><i class="fa-solid fa-calendar-check"></i> Manage Obligations</button>` : "";
     }
@@ -2264,6 +2374,16 @@
       const approve = pending && permissions.has("APPROVE") ? `<button type="button" class="action-menu-item" data-action="approve" data-id="${id}"><i class="fa-solid fa-check"></i> Approve</button>` : "";
       const reject = pending && permissions.has("REJECT") ? `<button type="button" class="action-menu-item danger" data-action="reject" data-id="${id}"><i class="fa-solid fa-xmark"></i> Reject</button><button type="button" class="action-menu-item" data-action="send-back" data-id="${id}"><i class="fa-solid fa-reply"></i> Send Back</button>` : "";
       return `<button type="button" class="action-menu-item" data-action="view" data-id="${id}"><i class="fa-solid fa-eye"></i> View Change</button>${approve}${reject}`;
+    }
+    // Subscription Requests (068): Approve / Reject only while Pending; a
+    // decided request is view-only (its history is never edited or deleted).
+    if (cmScreen.Key === "subscription-requests") {
+      const label = entityLabel(cmScreen.Key);
+      const row = state.records.find(item => String(item.Id) === String(id)) || {};
+      const pending = String(row.Status || "").toLowerCase() === "pending";
+      const approve = pending && permissions.has("APPROVE") ? `<button type="button" class="action-menu-item" data-action="approve" data-id="${id}"><i class="fa-solid fa-check"></i> Approve</button>` : "";
+      const reject = pending && permissions.has("REJECT") ? `<button type="button" class="action-menu-item danger" data-action="reject" data-id="${id}"><i class="fa-solid fa-xmark"></i> Reject</button>` : "";
+      return `<button type="button" class="action-menu-item" data-action="view" data-id="${id}"><i class="fa-solid fa-eye"></i> ${escapeHtml(label.view)}</button>${approve}${reject}`;
     }
     const childAction = "";
     // Obligations are maintained on the Obligation Master and the
@@ -2358,6 +2478,8 @@
     else if (button.dataset.action === "statement-classifications") drillDownToStatementClassifications(state.records.find(row => String(row.Id) === String(id)) || {}).catch(error => alert(error.message));
     else if (button.dataset.action === "map-controls") window.location.assign(appUrl("/Repository/Index/source-control-mappings"));
     else if (cmScreen.Key === "framework-statements" && ["add","edit","view"].includes(button.dataset.action)) navigateStatementForm(button.dataset.action, id);
+    else if (cmScreen.Key === "obligation-mappings" && button.dataset.action === "practice-mapping-edit") openForm("edit", 0, { requirementId: id });
+    else if (cmScreen.Key === "obligation-mappings" && button.dataset.action === "practice-mapping-view") openForm("view", 0, { requirementId: id });
     else if (cmScreen.Key === "obligation-mappings" && button.dataset.action === "view") openObligationDetailsPanel(id);
     else openForm(button.dataset.action, id);
   }
@@ -2523,10 +2645,21 @@
     const code = await createNavigationCode({ sourceArea:"authorities", targetArea:"artifacts", filterType:"Authority", filterId:Number(row.Id), displayCode:row.Code || "", displayName:row.Name || "" });
     window.location.assign(appUrl(`/Repository/Index/artifacts?code=${encodeURIComponent(code)}`));
   }
+  // Remembers the current filter selection and drops the drill-down code
+  // from the address bar, which is what a manual filter change means: the
+  // user is no longer inside a parent's children.
+  //
+  // Reads the selects rather than filterSeed, so it is always the live truth.
+  // Hidden filters are stored empty -- a screen that offers no Artifact
+  // filter should not remember an artifactId for the next screen that does.
+  function persistFilters() {
+    writeFilterStore();
+    window.history.replaceState({}, "", appUrl(`/Repository/Index/${cmScreen.Key}`));
+  }
   function synchronizeArtifactFilterUrl() {
     if (cmScreen.Key !== "artifacts") return;
     state.navigationCode = ""; state.navigationContext = null;
-    window.history.replaceState({}, "", appUrl("/Repository/Index/artifacts"));
+    persistFilters();
   }
   function releaseArtifactCode() {
     if (state.navigationContext?.filterType === "Artifact") return state.navigationContext.displayCode;
@@ -2546,7 +2679,7 @@
   function synchronizeReleaseFilterUrl() {
     if (cmScreen.Key !== "releases") return;
     state.navigationCode = ""; state.navigationContext = null;
-    window.history.replaceState({}, "", appUrl("/Repository/Index/releases"));
+    persistFilters();
   }
   function updateSourceStructureContext() {
     if (!["source-structure","statement-classifications"].includes(cmScreen.Key)) return;
@@ -2577,7 +2710,7 @@
   function synchronizeSourceStructureFilterUrl() {
     if (!["source-structure","statement-classifications"].includes(cmScreen.Key)) return;
     state.navigationCode = ""; state.navigationContext = null;
-    window.history.replaceState({}, "", appUrl(`/Repository/Index/${cmScreen.Key}`));
+    persistFilters();
   }
   function addRootNode() {
     // The Release is chosen on the form.  Whatever the grid is filtered to --
@@ -2890,91 +3023,114 @@
     if (!raw) return [];
     try { const parsed = JSON.parse(raw); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
   }
-  // ----- Practice-Obligation Mapping list (tree-grid grouped by Obligation) -----
-  // Parent = one Obligation (from Obligation Master).  Child rows are the
-  // Practice / Release contexts the obligation is mapped to.  Obligations with
-  // zero mappings still appear with MappingCount = 0 and a single "no mappings"
-  // child row so the user can see the master obligation exists.
+  // ----- Practice-Obligation Mapping list (tree-grid grouped by Practice) -----
+  // Parent = one Practice that has at least one active obligation mapping.
+  // Child rows = the Obligations mapped to that Practice, ONE row per
+  // obligation.  A mapping is stored per (practice, release, source statement,
+  // obligation), so the same obligation mapped against several statements used
+  // to show up as several identical-looking rows; here those are folded into a
+  // single row that lists every Release / Statement it covers.
+  //
+  // The read ('obligation-mappings') still returns Obligation rows with a
+  // MappingsJson array - state.records keeps that shape so the shared
+  // Obligation Details panel keeps working - and the Practice tree is pivoted
+  // from it here.  Search runs client-side over practice code / name and
+  // obligation name (load() sends an empty search for this screen).
+  function obligationMappingPracticeGroups() {
+    const query = String(document.querySelector("#search")?.value || "").trim().toLowerCase();
+    const groups = new Map();
+    for (const ob of state.records || []) {
+      const obligationId = String(ob.Id || ob.ObligationId || "");
+      const obName = String(obligationName(ob) || "");
+      for (const m of parseObligationMappings(ob)) {
+        const practiceId = String(m.RequirementId ?? "");
+        if (!practiceId) continue;
+        if (!groups.has(practiceId)) {
+          groups.set(practiceId, {
+            practiceId,
+            practice: m.Practice || [m.RequirementCode, m.RequirementName].filter(Boolean).join(" - "),
+            code: String(m.RequirementCode || ""),
+            obligations: new Map(),
+            mappingCount: 0
+          });
+        }
+        const group = groups.get(practiceId);
+        group.mappingCount += 1;
+        if (!group.obligations.has(obligationId)) {
+          group.obligations.set(obligationId, { obligationId, name: obName, status: ob.Status || "Active", ob, contexts: new Map() });
+        }
+        // Release -> Set<statement> so one release prints once with all its statements.
+        const entry = group.obligations.get(obligationId);
+        const releaseKey = String(m.ReleaseId ?? m.ReleaseLabel ?? "");
+        if (!entry.contexts.has(releaseKey)) {
+          entry.contexts.set(releaseKey, {
+            source: [m.Authority, [m.ArtifactCode, m.Artifact].filter(Boolean).join(" - "), m.ReleaseLabel || m.Release].filter(Boolean).join("  /  "),
+            statements: new Set()
+          });
+        }
+        const statement = [m.StatementReference, m.StatementTitle].filter(Boolean).join(" - ");
+        if (statement) entry.contexts.get(releaseKey).statements.add(statement);
+      }
+    }
+    let list = [...groups.values()];
+    if (query) {
+      list = list
+        .map(g => {
+          if (g.practice.toLowerCase().includes(query)) return g;
+          const hits = [...g.obligations.values()].filter(o => o.name.toLowerCase().includes(query));
+          if (!hits.length) return null;
+          return { ...g, obligations: new Map(hits.map(o => [o.obligationId, o])) };
+        })
+        .filter(Boolean);
+    }
+    return list.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }) || a.practice.localeCompare(b.practice));
+  }
   function renderObligationMappingsRows() {
-    const obligations = state.records || [];
     const colCount = cmScreen.Columns.length + 1;
-    if (!obligations.length) return `<tr><td colspan="${colCount}" class="empty">No Obligations found.</td></tr>`;
-    const sorted = pageRows([...obligations].sort((a, b) =>
-      String(obligationName(a)).localeCompare(String(obligationName(b)))));
-    return sorted.map(ob => {
-      const id = String(ob.Id || ob.ObligationId || "");
-      const toggleKey = `obligation-mapping-${id}`;
+    const groups = obligationMappingPracticeGroups();
+    if (!groups.length) return `<tr><td colspan="${colCount}" class="empty">No Practice - Obligation mappings found.</td></tr>`;
+    return pageRows(groups).map(g => {
+      const toggleKey = `practice-mapping-${g.practiceId}`;
       const collapsed = state.collapsed.has(toggleKey);
-      const mappings = parseObligationMappings(ob);
-      const evidenceCount = Number(ob.EvidenceCount ?? ob.evidenceCount ?? 0);
-      const mappingCount  = Number(ob.MappingCount  ?? ob.mappingCount  ?? mappings.length);
-      const parent = `<tr class="tree-row tree-parent-row obligation-parent-row" data-obligation-id="${escapeHtml(id)}" data-tree-depth="0">
+      const obligations = [...g.obligations.values()].sort((a, b) => a.name.localeCompare(b.name));
+      const parent = `<tr class="tree-row tree-parent-row obligation-parent-row" data-practice-id="${escapeHtml(g.practiceId)}" data-tree-depth="0">
         <td><span class="tree-node" style="--tree-depth:0">
-          <button type="button" class="tree-toggle" data-tree-toggle="${escapeHtml(toggleKey)}" aria-label="${collapsed ? "Expand" : "Collapse"} mappings">
+          <button type="button" class="tree-toggle" data-tree-toggle="${escapeHtml(toggleKey)}" aria-label="${collapsed ? "Expand" : "Collapse"} obligations">
             <i class="fa-solid fa-chevron-${collapsed ? "right" : "down"}"></i>
           </button>
-          <a href="#" class="obligation-name-link" data-obligation-view="${escapeHtml(id)}" title="View Obligation Details">${escapeHtml(obligationName(ob))}</a>
+          <span class="tree-reference">${escapeHtml(g.practice)}</span>
         </span></td>
-        <td>${escapeHtml(ob.ExecutionFrequency || "")}</td>
-        <td>${escapeHtml(ob.AssuranceFrequency || "")}</td>
-        <td>${escapeHtml(ob.RetentionPeriod || ob.RetentionRequirement || "")}</td>
-        <td>${evidenceCount}</td>
-        <td>${mappingCount}</td>
-        <td>${badge(ob.Status || "Active")}</td>
-        <td>${actionMenu(id)}</td>
+        <td>${obligations.length}</td>
+        <td>${g.mappingCount}</td>
+        <td></td>
+        <td>${actionMenu(g.practiceId, "practice")}</td>
       </tr>`;
       if (collapsed) return parent;
-      // Child rows reuse the parent's columns for entirely different values --
-      // Authority sits under "Execution Frequency", Artifact under "Assurance
-      // Frequency", Release under "Retention Period".  One grid header cannot
-      // describe both shapes, so the child block carries its own rather than
-      // leaving the reader to match values against labels that never applied to
-      // them.  Rendered only when there is at least one mapping to head.
-      const childHeader = mappings.length ? `<tr class="obligation-child-header-row">
-        <td><span class="tree-node" style="--tree-depth:1"><span class="tree-toggle-spacer"></span>Practice</span></td>
-        <td>Authority</td>
-        <td>Artifact</td>
-        <td>Release</td>
-        <td colspan="2"></td>
+      const childHeader = `<tr class="obligation-child-header-row">
+        <td><span class="tree-node" style="--tree-depth:1"><span class="tree-toggle-spacer"></span>Obligation</span></td>
+        <td colspan="2">Release / Source Statements</td>
         <td>Status</td>
         <td></td>
-      </tr>` : "";
-      let childRows;
-      if (mappings.length === 0) {
-        childRows = `<tr class="tree-row obligation-mapping-row" data-obligation-id="${escapeHtml(id)}" data-tree-depth="1">
-          <td><span class="tree-node" style="--tree-depth:1"><span class="tree-toggle-spacer"></span><span class="tree-reference muted">No Practice / Release mappings yet.</span></span></td>
-          <td colspan="${colCount - 1}"></td>
-        </tr>`;
-      } else {
-        // Child columns aligned under the parent grid so the tree reads cleanly:
-        //   col 1  Practice / Requirement (indented, chained link icon)
-        //   col 2  Authority                (under Execution Frequency)
-        //   col 3  Artifact / Framework     (under Assurance Frequency)
-        //   col 4  Release / Version        (under Retention Period)
-        //   col 5,6 empty (Evidence Count, Mapping Count are parent-only)
-        //   col 7  Status
-        //   col 8  Actions (empty for children)
-        childRows = mappings.map(m => {
-          const practice  = m.Practice || [m.RequirementCode, m.RequirementName].filter(Boolean).join(" - ");
-          const authority = m.Authority || "";
-          const artifact  = [m.ArtifactCode, m.Artifact].filter(Boolean).join(" - ");
-          const release   = m.ReleaseLabel || m.Release || "";
-          return `<tr class="tree-row obligation-mapping-row" data-obligation-id="${escapeHtml(id)}" data-mapping-id="${escapeHtml(m.MapId || "")}" data-tree-depth="1">
-            <td><span class="tree-node" style="--tree-depth:1">
-              <span class="tree-toggle-spacer"></span>
-              <i class="fa-solid fa-link" aria-hidden="true"></i>
-              <span class="tree-reference">${escapeHtml(practice)}</span>
-            </span></td>
-            <td>${escapeHtml(authority)}</td>
-            <td>${escapeHtml(artifact)}</td>
-            <td>${escapeHtml(release)}</td>
-            <td></td>
-            <td></td>
-            <td>${badge(m.Status || "Active")}</td>
-            <td></td>
-          </tr>`;
+      </tr>`;
+      const childRows = obligations.map(o => {
+        const contexts = [...o.contexts.values()].map(c => {
+          const statements = [...c.statements];
+          return `<span class="obligation-child-source" title="${escapeHtml(c.source)}">${escapeHtml(c.source)}</span>
+            ${statements.length
+              ? statements.map(st => `<span class="tree-title" title="${escapeHtml(st)}">${escapeHtml(st)}</span>`).join("")
+              : `<span class="muted">No source statement</span>`}`;
         }).join("");
-      }
+        return `<tr class="tree-row obligation-mapping-row" data-practice-id="${escapeHtml(g.practiceId)}" data-obligation-id="${escapeHtml(o.obligationId)}" data-tree-depth="1">
+          <td><span class="tree-node" style="--tree-depth:1">
+            <span class="tree-toggle-spacer"></span>
+            <i class="fa-solid fa-link" aria-hidden="true"></i>
+            <a href="#" class="obligation-name-link" data-obligation-view="${escapeHtml(o.obligationId)}" title="View Obligation Details">${escapeHtml(o.name)}</a>
+          </span></td>
+          <td colspan="2">${contexts}</td>
+          <td>${badge(o.status)}</td>
+          <td></td>
+        </tr>`;
+      }).join("");
       return parent + childHeader + childRows;
     }).join("");
   }
@@ -3142,7 +3298,16 @@
   function sourceMapShell() {
     panel.innerHTML = `<div class="source-map-screen">
       <div class="source-map-top">
-        <label><span>Practice</span><select id="mappingControl"><option value="">Select practice...</option>${(state.lookups.requirements || []).map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("")}</select></label>
+        <div class="source-map-practice"><span class="source-map-practice-label" id="practiceComboLabel">Practice</span>
+          <div class="practice-combo" id="practiceCombo">
+            <button type="button" class="practice-combo-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="practiceComboLabel"><span class="practice-combo-value" data-practice-combo-value>Select practice...</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+            <div class="practice-combo-panel" hidden>
+              <input type="search" class="practice-combo-search" placeholder="Type to search practice by code or name..." autocomplete="off" aria-label="Search practice" />
+              <div class="practice-combo-options" role="listbox" aria-labelledby="practiceComboLabel"></div>
+            </div>
+          </div>
+          <select id="mappingControl" hidden aria-hidden="true" tabindex="-1"><option value="">Select practice...</option>${(state.lookups.requirements || []).map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("")}</select>
+        </div>
         <div class="control-summary" id="mappingControlSummary"><span>Select a Practice to manage its Framework Statement mappings.</span></div>
       </div>
       <div class="source-map-message" id="sourceMapMessage" hidden></div>
@@ -3200,7 +3365,7 @@
       return `${row.Reference || ""} ${row.Title || ""} ${row.ArtifactCode || ""} ${row.Artifact || ""} ${row.Version || ""}`.toLowerCase().includes(search);
     };
     const filtered = search ? includeAncestors(records, new Set(records.filter(matchesSearch).map(row => String(row.Id)))) : records;
-    const flat = flattenTree(filtered, false);
+    const flat = flattenTree(filtered, false, sourceMapState.collapsed);
     // Only statement rows are meaningful leaves; suppress structure "folders" that
     // have no visible statement children so the tree does not show empty branches.
     const visible = flat.filter(({ row, hasChildren }) => row.__kind === "statement" || hasChildren);
@@ -3264,9 +3429,111 @@
     document.querySelector("#mappingControlSummary").innerHTML = p ? `<strong>${escapeHtml(p.Code)}</strong><span>${escapeHtml(p.Name)}</span><small>Status: ${escapeHtml(p.Status)}</small>` : `<span>Select a Practice to manage its Framework Statement mappings.</span>`;
     refreshMappingTrees();
   }
+  // Searchable Practice picker for Practices - Statement Mapping.  A plain
+  // <select> became hard to use as the practice list grew, so this follows the
+  // same trigger + search box + filtered list pattern as the Add Obligation
+  // combo on the Obligation Mapping form.  The original <select id="mappingControl">
+  // is kept (hidden) as the value holder: picking an option sets its value and
+  // fires "change", so the existing load flow above is untouched.
+  const PRACTICE_COMBO_MAX_OPTIONS = 200;
+  let practiceComboOutsideBound = false;
+  function initPracticeCombo() {
+    const combo = document.querySelector("#practiceCombo");
+    const select = document.querySelector("#mappingControl");
+    if (!combo || !select) return;
+    const trigger = combo.querySelector(".practice-combo-trigger");
+    const panelEl = combo.querySelector(".practice-combo-panel");
+    const search = combo.querySelector(".practice-combo-search");
+    const host = combo.querySelector(".practice-combo-options");
+    const valueEl = combo.querySelector("[data-practice-combo-value]");
+    const items = (state.lookups.requirements || []).map(item => ({ value: String(item.value), label: String(item.label ?? "") }));
+    let activeIndex = -1;
+
+    const isOpen = () => !panelEl.hidden;
+    const optionButtons = () => Array.from(host.querySelectorAll(".practice-combo-option"));
+    function setActive(index) {
+      const buttons = optionButtons();
+      if (!buttons.length) { activeIndex = -1; return; }
+      activeIndex = Math.max(0, Math.min(index, buttons.length - 1));
+      buttons.forEach((btn, i) => btn.classList.toggle("is-active", i === activeIndex));
+      buttons[activeIndex].scrollIntoView({ block: "nearest" });
+    }
+    function renderOptions() {
+      const query = search.value.trim().toLowerCase();
+      const matches = query ? items.filter(item => item.label.toLowerCase().includes(query)) : items;
+      activeIndex = -1;
+      if (!items.length) { host.innerHTML = `<p class="practice-combo-empty">No practices available.</p>`; return; }
+      if (!matches.length) { host.innerHTML = `<p class="practice-combo-empty">No practice matches "${escapeHtml(search.value.trim())}".</p>`; return; }
+      const shown = matches.slice(0, PRACTICE_COMBO_MAX_OPTIONS);
+      const more = matches.length - shown.length;
+      host.innerHTML = shown.map(item =>
+        `<button type="button" class="practice-combo-option${item.value === select.value ? " is-selected" : ""}" role="option" aria-selected="${item.value === select.value}" data-practice-value="${escapeHtml(item.value)}" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</button>`).join("")
+        + (more > 0 ? `<p class="practice-combo-more">${more} more match${more === 1 ? "" : "es"} - keep typing to narrow the list.</p>` : "");
+    }
+    function open() {
+      panelEl.hidden = false;
+      combo.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+      search.value = "";
+      renderOptions();
+      search.focus();
+    }
+    function close(focusTrigger = false) {
+      if (!isOpen()) return;
+      panelEl.hidden = true;
+      combo.classList.remove("is-open");
+      trigger.setAttribute("aria-expanded", "false");
+      if (focusTrigger) trigger.focus();
+    }
+    function pick(value) {
+      const item = items.find(entry => entry.value === String(value));
+      valueEl.textContent = item ? item.label : "Select practice...";
+      trigger.title = item ? item.label : "";
+      close(true);
+      if (select.value === String(value)) return;
+      select.value = String(value);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    trigger.addEventListener("click", () => (isOpen() ? close() : open()));
+    trigger.addEventListener("keydown", event => {
+      if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
+    });
+    search.addEventListener("input", renderOptions);
+    search.addEventListener("keydown", event => {
+      if (event.key === "ArrowDown") { event.preventDefault(); setActive(activeIndex + 1); }
+      else if (event.key === "ArrowUp") { event.preventDefault(); setActive(activeIndex - 1); }
+      else if (event.key === "Enter") {
+        event.preventDefault();
+        const buttons = optionButtons();
+        const target = buttons[activeIndex] || (buttons.length === 1 ? buttons[0] : null);
+        if (target) pick(target.dataset.practiceValue);
+      }
+      else if (event.key === "Escape") { event.preventDefault(); close(true); }
+      else if (event.key === "Tab") close();
+    });
+    host.addEventListener("click", event => {
+      const option = event.target.closest("[data-practice-value]");
+      if (option) pick(option.dataset.practiceValue);
+    });
+    if (!practiceComboOutsideBound) {
+      practiceComboOutsideBound = true;
+      document.addEventListener("mousedown", event => {
+        const current = document.querySelector("#practiceCombo");
+        if (!current || current.contains(event.target)) return;
+        const currentPanel = current.querySelector(".practice-combo-panel");
+        if (currentPanel && !currentPanel.hidden) {
+          currentPanel.hidden = true;
+          current.classList.remove("is-open");
+          current.querySelector(".practice-combo-trigger")?.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+  }
   async function initSourceControlMappings() {
     sourceMapShell();
     document.querySelector("#mappingControl").addEventListener("change", async event => { sourceMapState.practiceId = event.target.value; await loadSourceMappings(); });
+    initPracticeCombo();
     document.querySelector("#leftSearch").addEventListener("input", refreshMappingTrees);
     document.querySelector("#rightSearch").addEventListener("input", refreshMappingTrees);
     panel.addEventListener("click", async event => {
@@ -3294,8 +3561,33 @@
       .filter(Boolean);
     if (!statementIds.length) { showSourceMapMessage("Only Framework Statements can be mapped to a Practice."); return; }
     if (!await appConfirm(`Map ${statementIds.length} selected Framework Statement(s) to this Practice?`, { confirmText: "Map" })) return;
-    for (const statementId of statementIds) await fetchJson(`${cmApi}/source-control-mappings`, { method:"POST", headers:{ "Content-Type":"application/json", "X-CSRF-TOKEN":csrfToken }, body:JSON.stringify({ data:{ frameworkStatementId:statementId, requirementIds:[sourceMapState.practiceId], status:"Active" } }) });
-    await loadSourceMappings(); showSourceMapMessage("Mapping saved successfully.", true);
+    const outcomes = [];
+    for (const statementId of statementIds) {
+      const result = await fetchJson(`${cmApi}/source-control-mappings`, { method:"POST", headers:{ "Content-Type":"application/json", "X-CSRF-TOKEN":csrfToken }, body:JSON.stringify({ data:{ frameworkStatementId:statementId, requirementIds:[sourceMapState.practiceId], status:"Active" } }) });
+      outcomes.push(workflowOutcomeOf(result));
+    }
+    await loadSourceMappings();
+    showSourceMapMessage(mappingOutcomeMessage(outcomes, "mapped", "appear under Mapped Framework Nodes"), true);
+  }
+  // source-control-mappings is a maker-checker entity, so a save normally parks
+  // a change request and leaves the mapping table untouched until a checker
+  // approves.  This screen used to announce "Mapping saved successfully."
+  // regardless, which read as a bug: the message said done, the right-hand
+  // panel disagreed, and nothing explained why.  Same reasoning as
+  // reportWorkflowOutcome above, but reported inline instead of in a dialog
+  // because one click here can submit many statements at once.
+  function workflowOutcomeOf(result) {
+    return String(apiData(result)[0]?.Status || apiData(result)[0]?.status || "").toLowerCase();
+  }
+  function mappingOutcomeMessage(outcomes, verb, whereItLands) {
+    const pending = outcomes.filter(status => status === "pending approval").length;
+    const applied = outcomes.length - pending;
+    const plural = count => count === 1 ? "" : "s";
+    if (pending && applied)
+      return `${applied} mapping${plural(applied)} ${verb} successfully. ${pending} submitted for approval - those will ${whereItLands} once a checker approves them in Change Management.`;
+    if (pending)
+      return `${pending} mapping${plural(pending)} submitted for approval. Nothing has changed yet - they will ${whereItLands} once a checker approves them in Change Management.`;
+    return `${applied} mapping${plural(applied)} ${verb} successfully.`;
   }
   async function removeSelectedNodes() {
     if (!sourceMapState.rightSelected.size) { showSourceMapMessage("Select one or more mapped Framework Statements to remove."); return; }
@@ -3303,12 +3595,16 @@
     const mapByStatement = new Map(sourceMapState.mapped
       .filter(row => row.FrameworkStatementId != null)
       .map(row => [String(row.FrameworkStatementId), row.Id]));
+    const outcomes = [];
     for (const compositeId of sourceMapState.rightSelected) {
       const statementId = compositeId.startsWith("fs-") ? compositeId.slice(3) : compositeId;
       const mappingId = mapByStatement.get(String(statementId));
-      if (mappingId) await fetchJson(`${cmApi}/source-control-mappings/${mappingId}/retire`, { method:"POST", headers:{ "Content-Type":"application/json", "X-CSRF-TOKEN":csrfToken }, body:"{}" });
+      if (!mappingId) continue;
+      const result = await fetchJson(`${cmApi}/source-control-mappings/${mappingId}/retire`, { method:"POST", headers:{ "Content-Type":"application/json", "X-CSRF-TOKEN":csrfToken }, body:"{}" });
+      outcomes.push(workflowOutcomeOf(result));
     }
-    await loadSourceMappings(); showSourceMapMessage("Mapping removed successfully.", true);
+    await loadSourceMappings();
+    showSourceMapMessage(mappingOutcomeMessage(outcomes, "removed", "leave Mapped Framework Nodes"), true);
   }
   async function load() {
     closeMenus();
@@ -3340,7 +3636,10 @@
       const extra = ["change-management","audit-trace"].includes(cmScreen.Key) ? `&module=${changeModule}&actionType=${changeActionType}` : "";
       const paged = paginatedAreas.has(cmScreen.Key);
       const pager = paged ? `&page=${state.gridPage}&pageSize=${state.gridPageSize}` : "";
-      const result = await fetchJson(`${cmApi}/${cmScreen.Key}?search=${search}&status=${status}&authorityId=${authorityId}&artifactId=${artifactId}&releaseId=${releaseId}&code=${code}${extra}${pager}`);
+      // Practices - Obligation Mapping filters by practice OR obligation name on
+      // the client (renderObligationMappingsRows), so fetch unfiltered here.
+      const serverSearch = cmScreen.Key === "obligation-mappings" ? "" : search;
+      const result = await fetchJson(`${cmApi}/${cmScreen.Key}?search=${serverSearch}&status=${status}&authorityId=${authorityId}&artifactId=${artifactId}&releaseId=${releaseId}&code=${code}${extra}${pager}`);
       if (loadVersion !== state.loadVersion) return;
       state.records = apiData(result);
       if (paged) {
@@ -3369,7 +3668,8 @@
      field of their own — they get an explicit group here rather than inheriting
      a vocabulary their rows never use. */
   const statusLookupOverrides = {
-    "change-management": "status-change-request"
+    "change-management": "status-change-request",
+    "subscription-requests": "status-subscription-request"
   };
   // Screens where filtering by status is meaningless: the immutable log views.
   const statusFilterHiddenAreas = new Set(["audit-trace", "assurance-version-history"]);
@@ -3449,7 +3749,10 @@
     if (state.navigationContext?.filterType === "Authority") authoritySelect.value = String(state.navigationContext.filterId || "");
     else if (state.navigationContext?.filterType === "Artifact") authoritySelect.value = artifactAuthorityId(state.navigationContext.filterId);
     else if (state.navigationContext?.filterType === "Release") authoritySelect.value = releaseAuthorityId();
-    else authoritySelect.value = "";
+    // Not "" -- that is what discarded the user's choice on every return
+    // trip. On the first render fall back to the id the URL carried.
+    else authoritySelect.value = seedingFilters ? filterSeed.authorityId : "";
+    if (authoritySelect.value && !Array.from(authoritySelect.options).some(option => option.value === authoritySelect.value)) authoritySelect.value = "";
     updateArtifactContext();
   }
   function populateArtifactFilter() {
@@ -3457,7 +3760,7 @@
     artifactSelect.innerHTML = `<option value="">All artifacts</option>${filteredArtifacts().map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("")}`;
     if (state.navigationContext?.filterType === "Artifact") artifactSelect.value = String(state.navigationContext.filterId || "");
     else if (state.navigationContext?.filterType === "Release") artifactSelect.value = releaseArtifactId();
-    else artifactSelect.value = "";
+    else artifactSelect.value = seedingFilters ? filterSeed.artifactId : "";
     if (artifactSelect.value && !Array.from(artifactSelect.options).some(option => option.value === artifactSelect.value)) artifactSelect.value = "";
     updateReleaseContext();
   }
@@ -3465,7 +3768,8 @@
     releaseSelect.hidden = !releaseFilterAreas.has(cmScreen.Key);
     const releaseHasContext = state.navigationContext?.filterType === "Release";
     releaseSelect.innerHTML = `<option value="">All releases</option>${filteredReleases().map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("")}`;
-    releaseSelect.value = releaseHasContext ? String(state.navigationContext.filterId || "") : "";
+    releaseSelect.value = releaseHasContext ? String(state.navigationContext.filterId || "")
+                                            : (seedingFilters ? filterSeed.releaseId : "");
     if (releaseSelect.value && !Array.from(releaseSelect.options).some(option => option.value === releaseSelect.value)) releaseSelect.value = "";
     updateSourceStructureContext();
   }
@@ -3497,6 +3801,7 @@
       authoritySelect.value = "";
       populateArtifactFilter();
       populateReleaseFilter();
+      persistFilters();
     }
     resetGridPage();
     load();
@@ -3508,7 +3813,7 @@
       populateArtifactFilter();
       artifactSelect.value = "";
       updateReleaseContext();
-      window.history.replaceState({}, "", appUrl("/Repository/Index/releases"));
+      persistFilters();
     } else if (artifactFilterAreas.has(cmScreen.Key)) {
       populateArtifactFilter();
       artifactSelect.value = "";
@@ -3516,7 +3821,7 @@
       releaseSelect.value = "";
       updateSourceStructureContext();
       updateFrameworkStatementContext();
-      window.history.replaceState({}, "", appUrl(`/Repository/Index/${cmScreen.Key}`));
+      persistFilters();
     } else {
       synchronizeArtifactFilterUrl();
       updateArtifactContext();
@@ -3531,7 +3836,7 @@
       releaseSelect.value = "";
       updateSourceStructureContext();
       updateFrameworkStatementContext();
-      window.history.replaceState({}, "", appUrl(`/Repository/Index/${cmScreen.Key}`));
+      persistFilters();
     } else {
       synchronizeReleaseFilterUrl();
       updateReleaseContext();
@@ -3541,7 +3846,24 @@
   releaseSelect.addEventListener("change", () => {
     synchronizeSourceStructureFilterUrl(); updateSourceStructureContext(); updateFrameworkStatementContext(); load();
   });
-  backButton.addEventListener("click", () => window.location.assign(appUrl("/Repository/Index/releases")));
+  // Back goes up to the Releases list -- and takes the framework with it.
+  // Landing there unfiltered was the other half of the complaint: the user had
+  // picked a framework, stepped into its structure, and Back dropped them into
+  // every release of every framework.
+  //
+  // Carried through storage, not the URL. The Releases screen has its own
+  // FILTER_STORE_KEY, so the Authority and Artifact are written there before
+  // navigating; it then seeds itself from them on load.
+  backButton.addEventListener("click", () => {
+    try {
+      window.sessionStorage.setItem("cm.repository.filters.releases", JSON.stringify({
+        authorityId: authoritySelect.value || "",
+        artifactId:  artifactSelect.value  || "",
+        releaseId:   ""
+      }));
+    } catch { /* storage unavailable -- Releases just opens unfiltered */ }
+    window.location.assign(appUrl("/Repository/Index/releases"));
+  });
   addRecordButton?.addEventListener("click", () => {
     const action = cmScreen.Key === "source-structure"
       ? addRootNode()
@@ -3736,8 +4058,13 @@
       frameworkStatementTreeState.selected = "";
       frameworkStatementTreeState.collapsed.clear();
       document.querySelector("#field-structureNodeId").value = "";
-      const classificationField = document.querySelector("#field-classificationId");
-      if (classificationField) classificationField.value = "";
+      // Changing the Release invalidates every selection: a classification
+      // belongs to one release and the save refuses a cross-release id.
+      // refreshStatementClassificationOptions below repopulates from the new
+      // release; this empties the combo first so the old labels cannot be
+      // seen, even briefly, against the wrong release.
+      const classificationField = document.querySelector("#field-classificationIds");
+      if (classificationField) setCheckboxComboOptions(classificationField, [], [], true);
       clearAutoStatementReference();
       Promise.all([
         loadFrameworkStatementSourceTree(event.target.value, "", state.mode === "view"),
@@ -3841,6 +4168,14 @@
     populateAuthorityFilter();
     populateArtifactFilter();
     populateReleaseFilter();
+    // From here on the selects are the truth; see the note on seedingFilters.
+    seedingFilters = false;
+    // Remember whatever this render settled on -- the stored seed, or the
+    // drill-down context when a `?code=` brought us here. Without this a
+    // drill-down would be forgotten the moment the user navigated on, and
+    // coming back would restore the older manual filter instead of the
+    // framework they were actually just looking at.
+    writeFilterStore();
     if (statementScopedAreas.has(cmScreen.Key)) await refreshFrameworkStatementReleases();
     refreshAddButtonLabel();
     await load();

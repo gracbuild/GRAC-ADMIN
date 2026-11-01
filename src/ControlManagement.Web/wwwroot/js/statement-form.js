@@ -15,8 +15,8 @@
   const saveButton = document.querySelector("#statementSave");
   const backButton = document.querySelector("#statementBack");
   const releaseInput = document.querySelector("#field-releaseId");
-  const classificationSelect = document.querySelector("#field-classificationId");
-  const classificationField = classificationSelect?.closest(".form-field");
+  const classificationCombo = document.querySelector("#field-classificationId");
+  const classificationField = classificationCombo?.closest(".form-field");
   const releaseContextText = document.querySelector("#releaseContextText");
   const sourceInput = document.querySelector("#field-structureNodeId");
   const sourceTree = document.querySelector("#statementSourceTree");
@@ -100,19 +100,93 @@
     releaseContextText.textContent = release ? `Release: ${releaseLabel(release)}` : `Release #${id}`;
   }
 
-  async function loadClassifications(selectedId = "") {
+  // ---- Statement Classification checkbox combo (079) -------------------
+  //
+  // A statement carries several classifications now.  This is the same
+  // control the repository forms use for multi-select -- same markup, same
+  // class names, same behaviour -- so it looks and works identically and
+  // picks up its styling from repository-actions.css, which this page
+  // already loads.  Reimplemented rather than imported because
+  // repository.js is an IIFE over the grid screens with no export surface;
+  // the duplication is about 30 lines and is confined to this block.
+  //
+  // There is no "None" entry: checking nothing IS none, and an explicit
+  // None box next to real ones reads as a contradiction.
+  const comboSummary = () => classificationCombo?.querySelector("[data-checkbox-combo-summary]");
+  const comboTrigger = () => classificationCombo?.querySelector(".checkbox-combo-trigger");
+  const comboBoxes = () => Array.from(classificationCombo?.querySelectorAll('input[type="checkbox"]') || []);
+
+  function selectedIdSet(selected) {
+    if (Array.isArray(selected)) return new Set(selected.map(String).filter(Boolean));
+    return new Set(String(selected ?? "").split(",").map(part => part.trim()).filter(Boolean));
+  }
+
+  function updateComboSummary() {
+    const labels = comboBoxes().filter(box => box.checked)
+      .map(box => box.closest(".checkbox-combo-option")?.querySelector("span")?.textContent?.trim() || box.value);
+    const summary = comboSummary();
+    if (!summary) return;
+    summary.textContent = labels.length > 3
+      ? `${labels.slice(0, 3).join(", ")} +${labels.length - 3} more`
+      : labels.join(", ") || "Select...";
+  }
+
+  function closeCombo() {
+    classificationCombo?.classList.remove("open");
+    comboTrigger()?.setAttribute("aria-expanded", "false");
+  }
+
+  function setComboOptions(items, chosen, disabled) {
+    const host = classificationCombo.querySelector("[data-checkbox-combo-options]");
+    host.innerHTML = items.map(item =>
+      `<label class="checkbox-combo-option"><input type="checkbox" value="${escapeHtml(item.value)}"` +
+      `${chosen.has(String(item.value)) ? " checked" : ""}${disabled ? " disabled" : ""}>` +
+      ` <span>${escapeHtml(item.label)}</span></label>`).join("");
+    const trigger = comboTrigger();
+    if (trigger) trigger.disabled = disabled;
+    updateComboSummary();
+  }
+
+  function bindCombo() {
+    if (!classificationCombo) return;
+    classificationCombo.addEventListener("click", event => {
+      if (event.target.closest(".checkbox-combo-trigger")) {
+        const open = classificationCombo.classList.toggle("open");
+        comboTrigger()?.setAttribute("aria-expanded", String(open));
+        return;
+      }
+      if (event.target.closest('input[type="checkbox"]')) updateComboSummary();
+    });
+    classificationCombo.addEventListener("input", event => {
+      const search = event.target.closest(".checkbox-combo-search");
+      if (!search) return;
+      const term = search.value.trim().toLowerCase();
+      classificationCombo.querySelectorAll(".checkbox-combo-option").forEach(opt => {
+        opt.hidden = term && !opt.textContent.toLowerCase().includes(term);
+      });
+    });
+    document.addEventListener("mousedown", event => {
+      if (!classificationCombo.contains(event.target)) closeCombo();
+    });
+  }
+
+  async function loadClassifications(selected = "") {
     const releaseId = releaseInput.value;
     const rows = releaseId ? await fetchRows("statement-classifications", { releaseId, status: "" }) : [];
     classificationField.hidden = false;
     if (!rows.length) {
-      classificationSelect.innerHTML = option("No classifications configured", "");
-      classificationSelect.disabled = true;
+      setComboOptions([], new Set(), true);
+      const summary = comboSummary();
+      if (summary) summary.textContent = releaseId ? "No classifications configured" : "Select a Release first";
       console.debug("Statement classifications loaded", { releaseId, count: 0 });
       return;
     }
-    classificationSelect.disabled = readonly;
-    classificationSelect.innerHTML = `${option("None", "")}${rows.map(row => option(row.ClassificationName || row.Name || `Classification #${row.Id}`, row.Id, String(row.Id) === String(selectedId))).join("")}`;
-    console.debug("Statement classifications loaded", { releaseId, count: rows.length });
+    const chosen = selectedIdSet(selected);
+    setComboOptions(rows.map(row => ({
+      value: row.Id,
+      label: row.ClassificationName || row.Name || `Classification #${row.Id}`
+    })), chosen, readonly);
+    console.debug("Statement classifications loaded", { releaseId, count: rows.length, selected: chosen.size });
   }
 
   function buildTree(records) {
@@ -227,7 +301,10 @@
     const data = {
       releaseId: releaseInput.value,
       structureNodeId: sourceInput.value,
-      classificationId: classificationSelect.disabled ? "" : classificationSelect.value,
+      // 079: an array, and always sent -- an empty array is a real
+      // instruction ("clear every classification"), which a missing key
+      // could not express.
+      classificationIds: comboBoxes().filter(box => box.checked).map(box => box.value).filter(Boolean),
       statementReference: document.querySelector("#field-statementReference").value.trim(),
       statementTitle: document.querySelector("#field-statementTitle").value.trim(),
       statementText: document.querySelector("#field-statementText").value.trim(),
@@ -275,10 +352,19 @@
       const record = await loadRecord();
       const selectedReleaseId = valueOf(record, "releaseId") || cfg.releaseId || "";
       const selectedNodeId = valueOf(record, "structureNodeId") || cfg.nodeId || "";
-      const selectedClassificationId = valueOf(record, "classificationId") || "";
+      // 079: ClassificationIds (comma separated) is what the read returns
+      // now.  classificationId is the pre-079 single value, kept as a
+      // fallback so a record read through an older procedure still shows
+      // its classification instead of silently appearing unclassified.
+      const selectedClassificationId =
+        valueOf(record, "classificationIds") || valueOf(record, "classificationId") || "";
 
       releaseInput.value = String(selectedReleaseId || "");
       await loadSourceTree(selectedNodeId);
+      // Bound before the first fill: setComboOptions replaces the options
+      // markup, and these listeners sit on the combo itself, not on the
+      // options, so they survive every refill.
+      bindCombo();
       await loadClassifications(selectedClassificationId);
 
       setValue("statementReference", valueOf(record, "statementReference") || "");

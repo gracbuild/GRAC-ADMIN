@@ -193,6 +193,14 @@
     let frequencyOptions  = [];
     let statusOptions     = [];
     let evidenceTypeOptions = [];
+    // Evidence cadence (077): Recurring | OneTime.  Served by the /lookups
+    // catch-all over reference_option, so the labels are admin-editable and
+    // a third cadence would appear here without a release.
+    let evidenceCadenceOptions = [];
+    // The conservative answer, and the same value the column defaults to.
+    // A new row starts Recurring so forgetting the field cannot quietly
+    // un-require a piece of evidence.
+    const DEFAULT_EVIDENCE_CADENCE = "Recurring";
     // Assurance trigger cascade vocabulary (033).
     let triggerModeOptions = [];      // [{ value: code, label }]
     let eventTypes         = [];      // flat tree rows from event_type_master
@@ -265,7 +273,9 @@
             keywordsInput.addEventListener("input", scheduleSimilarRefresh);
             typeSelect.addEventListener("change", onTypeChanged);
             addEvidenceBtn?.addEventListener("click", () => {
-                evidenceRows.push({ key: `new-${evidenceSeq++}`, evidenceTypeId: "", frequencyId: "", retentionRequirement: "", remarks: "" });
+                evidenceRows.push({ key: `new-${evidenceSeq++}`, evidenceTypeId: "", frequencyId: "",
+                                    retentionRequirement: "", remarks: "",
+                                    evidenceCadence: DEFAULT_EVIDENCE_CADENCE });
                 renderEvidence();
             });
             saveBtn?.addEventListener("click", save);
@@ -363,6 +373,10 @@
         statusOptions = byKey("status-active");
         if (statusOptions.length === 0) statusOptions = [{ value: "Active", label: "Active" }, { value: "Inactive", label: "Inactive" }];
         evidenceTypeOptions = byKey("evidence-types");
+        evidenceCadenceOptions = byKey("evidence-cadence");
+        // Falling back to a hard-coded pair would hide a failed migration
+        // behind a working-looking dropdown, so the grid reports it instead
+        // (see renderEvidence) rather than inventing options.
 
         // The lookup value IS the stable code ('Scheduled' / 'EventDriven') --
         // obligation_assurance_spec stores the code rather than an FK, because
@@ -424,6 +438,7 @@
                 evidenceTypeId: String(e.EvidenceTypeId ?? e.evidenceTypeId ?? ""),
                 frequencyId: String(e.FrequencyId ?? e.frequencyId ?? ""),
                 retentionRequirement: e.RetentionRequirement ?? e.retentionRequirement ?? "",
+                evidenceCadence: String(e.EvidenceCadence ?? e.evidenceCadence ?? DEFAULT_EVIDENCE_CADENCE),
                 remarks: e.Remarks ?? e.remarks ?? ""
             }));
 
@@ -679,8 +694,15 @@
     // in the model and in the save payload so a value stored before this
     // change round-trips untouched instead of being silently cleared.
     function renderEvidence() {
+        // An empty cadence lookup means migration 077 has not run, or its
+        // reference_option group was removed.  Say so: a blank dropdown on
+        // every row looks like a rendering bug and would silently post no
+        // cadence at all.
+        if (evidenceRows.length > 0 && evidenceCadenceOptions.length === 0)
+            showError("Evidence Cadence options are missing. Run migration 077_evidence_cadence.sql, or ask an administrator to restore the 'evidence-cadence' reference options.");
+
         if (evidenceRows.length === 0) {
-            evidenceBody.innerHTML = `<tr><td colspan="4" class="empty">No evidence rows yet.</td></tr>`;
+            evidenceBody.innerHTML = `<tr><td colspan="5" class="empty">No evidence rows yet.</td></tr>`;
             return;
         }
         const dis = readonly ? " disabled" : "";
@@ -691,6 +713,12 @@
                         <option value="">-- Select --</option>
                         ${evidenceTypeOptions.map(o =>
                             `<option value="${escapeHtml(o.value)}"${o.value === String(row.evidenceTypeId) ? " selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
+                    </select>
+                </td>
+                <td>
+                    <select data-ev-field="evidenceCadence" data-ev-row="${index}"${dis}>
+                        ${evidenceCadenceOptions.map(o =>
+                            `<option value="${escapeHtml(o.value)}"${o.value === String(row.evidenceCadence || DEFAULT_EVIDENCE_CADENCE) ? " selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
                     </select>
                 </td>
                 <td><input type="text" data-ev-field="retentionRequirement" data-ev-row="${index}" value="${escapeHtml(row.retentionRequirement || "")}"${dis} /></td>
@@ -961,7 +989,11 @@
                 evidenceTypeId: Number(r.evidenceTypeId),
                 frequencyId: r.frequencyId ? Number(r.frequencyId) : null,
                 retentionRequirement: r.retentionRequirement || null,
-                remarks: r.remarks || null
+                remarks: r.remarks || null,
+                // Always sent, never null: the SP treats an absent key as
+                // 'Recurring', and an explicit value keeps the screen and the
+                // stored row saying the same thing.
+                evidenceCadence: r.evidenceCadence || DEFAULT_EVIDENCE_CADENCE
             }));
 
         // Local duplicate guard -- the SP enforces this too, but failing

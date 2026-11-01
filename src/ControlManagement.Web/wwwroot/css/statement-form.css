@@ -61,7 +61,13 @@
     grid-column: 1 / -1;
 }
 
-.statement-form-grid input,
+/* Text-entry controls only.  This was a blanket `input` rule, which meant
+   the first real checkbox added to this grid -- the Statement Classification
+   combo -- rendered as a full-width 38px bordered box with its label shoved
+   off to the right and wrapped into a column.  Nothing else here is a
+   checkbox or radio (the source tree draws its ticks with <span>), so
+   excluding them changes only the combo. */
+.statement-form-grid input:not([type="checkbox"]):not([type="radio"]),
 .statement-form-grid select,
 .statement-form-grid textarea {
     width: 100%;
@@ -78,7 +84,7 @@
     resize: vertical;
 }
 
-.statement-form-grid input:disabled,
+.statement-form-grid input:not([type="checkbox"]):not([type="radio"]):disabled,
 .statement-form-grid select:disabled,
 .statement-form-grid textarea:disabled {
     background: #f7f9fc;

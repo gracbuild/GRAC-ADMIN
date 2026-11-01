@@ -66,7 +66,11 @@ public sealed class RepositoryController(
         // Time Zone Master (058/059) - standardized IANA time zones shared
         // across every GRAC module. Manage view lives under the generic
         // Repository/Index?areaKey=time-zone-master (no dedicated form).
-        "time-zone-master"
+        "time-zone-master",
+        // Subscription Requests (068) - organizations' requests to subscribe
+        // to a Repository release, raised from Practice Management's Add
+        // Release > Subscribe from Repository.  Read + APPROVE / REJECT only.
+        "subscription-requests"
     };
 
     // Obligation taxonomy entity types alias to the 'obligations' permission

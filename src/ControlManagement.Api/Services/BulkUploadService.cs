@@ -310,7 +310,16 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
         foreach (var row in parsed.GetValueOrDefault("SourceStructure") ?? new())
             lookups.NewNodeKeys.Add(BuildNodeKey(row["artifactCode"], row["versionNo"], row["nodeReference"]));
         foreach (var row in parsed.GetValueOrDefault("SourceStatement") ?? new())
-            lookups.NewStatementKeys.Add(BuildStatementKey(row["artifactCode"], row["versionNo"], row["statementReference"]));
+        {
+            // Release-level key only.  It is what the mapping sheets can name
+            // a statement by, so it is counted -- an ambiguous reference is
+            // then rejected rather than guessed.  The node-level identity
+            // needs no workbook set: in-file duplicates are caught per sheet
+            // and nothing else references a statement by node.
+            var stmtKey = BuildStatementKey(row["artifactCode"], row["versionNo"], row["statementReference"]);
+            lookups.NewStatementKeys.Add(stmtKey);
+            lookups.NewStatementKeyCounts[stmtKey] = lookups.NewStatementKeyCounts.GetValueOrDefault(stmtKey, 0) + 1;
+        }
         foreach (var row in parsed.GetValueOrDefault("Practice") ?? new())
             lookups.NewRequirementCodes.Add((row["requirementCode"] ?? "").Trim());
         // Obligation Master is now a global entity — count the name occurrences
@@ -430,15 +439,32 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
                     var nodeKey = BuildNodeKey(V("artifactCode"), V("versionNo"), V("structureNodeReference"));
                     if (!lookups.ExistingNodeKeys.Contains(nodeKey) && !lookups.NewNodeKeys.Contains(nodeKey))
                         Add("structureNodeReference", "structureNodeReference must exist in the same release (SourceStructure sheet or database).");
-                    var stmtKey = BuildStatementKey(V("artifactCode"), V("versionNo"), V("statementReference"));
-                    if (!seen.Add(stmtKey)) Add("statementReference", "Duplicate statementReference within this release.");
-                    if (lookups.ExistingStatementKeys.Contains(stmtKey)) Add("statementReference", "statementReference already exists in this release.");
-                    var classification = V("classificationCode");
-                    if (!string.IsNullOrWhiteSpace(classification))
+                    // Scoped to the node, not the release (migration 061).  Two
+                    // nodes may each carry a '1.a'; the same node may not.
+                    var stmtNodeKey = BuildStatementNodeKey(V("artifactCode"), V("versionNo"),
+                                                            V("structureNodeReference"), V("statementReference"));
+                    if (!seen.Add(stmtNodeKey))
+                        Add("statementReference", "Duplicate statementReference under this structureNodeReference.");
+                    if (lookups.ExistingStatementNodeKeys.Contains(stmtNodeKey))
+                        Add("statementReference", "statementReference already exists under this structureNodeReference.");
+                    // 079: a statement can carry several classifications, so
+                    // this column takes a delimited list.  Each code is checked
+                    // on its own -- one bad entry in a list of five is still a
+                    // rejected row, and the message names the offender rather
+                    // than the whole cell.  A single code parses as a list of
+                    // one, so files written before this still load unchanged.
+                    var classificationCodes = SplitClassificationCodes(V("classificationCode"));
+                    var seenClassification = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var code in classificationCodes)
                     {
-                        var classKey = BuildReleaseKey(V("artifactCode"), V("versionNo")) + "||" + classification;
+                        if (!seenClassification.Add(code))
+                        {
+                            Add("classificationCode", $"classificationCode '{code}' is listed more than once.");
+                            continue;
+                        }
+                        var classKey = BuildReleaseKey(V("artifactCode"), V("versionNo")) + "||" + code;
                         if (!lookups.ExistingClassificationKeys.Contains(classKey))
-                            Add("classificationCode", $"classificationCode '{classification}' is not an active classification in this release.");
+                            Add("classificationCode", $"classificationCode '{code}' is not an active classification in this release.");
                     }
                     break;
                 }
@@ -484,8 +510,11 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
             case "PracticeSourceStatementMapping":
                 {
                     var stmtKey = BuildStatementKey(V("artifactCode"), V("versionNo"), V("statementReference"));
-                    if (!lookups.ExistingStatementKeys.Contains(stmtKey) && !lookups.NewStatementKeys.Contains(stmtKey))
+                    var (stmtFound, stmtAmbiguous) = ResolveStatementRef(stmtKey, lookups);
+                    if (!stmtFound)
                         Add("statementReference", "statementReference must exist in the given release (SourceStatement sheet or database).");
+                    else if (stmtAmbiguous)
+                        Add("statementReference", $"statementReference '{V("statementReference")}' is ambiguous — more than one statement in this release carries it, under different source structure nodes. Rename one, or map this Practice from the Practices - Statement Mapping screen where the node is visible.");
                     var req = V("requirementCode") ?? "";
                     if (!lookups.ExistingRequirementCodes.ContainsKey(req) && !lookups.NewRequirementCodes.Contains(req))
                         Add("requirementCode", $"requirementCode '{req}' is not an existing active Practice (in this file or the database).");
@@ -510,8 +539,11 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
                     if (!string.IsNullOrWhiteSpace(targetStmt))
                     {
                         var stmtKey = BuildStatementKey(V("targetArtifactCode"), V("targetVersionNo"), targetStmt);
-                        if (!lookups.ExistingStatementKeys.Contains(stmtKey) && !lookups.NewStatementKeys.Contains(stmtKey))
+                        var (tgtFound, tgtAmbiguous) = ResolveStatementRef(stmtKey, lookups);
+                        if (!tgtFound)
                             Add("targetStatementReference", "targetStatementReference must exist in the target release.");
+                        else if (tgtAmbiguous)
+                            Add("targetStatementReference", $"targetStatementReference '{targetStmt}' is ambiguous — more than one statement in the target release carries it, under different source structure nodes. Rename one, or map this obligation from the Practices - Obligation Mapping screen where the node is visible.");
                         stmtLower = targetStmt!.Trim().ToLowerInvariant();
                     }
                     // Uniqueness: (req, rel, stmt, obl) - active rows.
@@ -520,6 +552,26 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
                     break;
                 }
         }
+    }
+
+    // Resolve a release-level statement reference against workbook + DB.
+    // Returns (found, ambiguous), exactly like ResolveObligationRef below and
+    // for the same reason.
+    //
+    // Before migration 061 a (release, reference) pair identified one
+    // statement and a Contains() check was enough.  Now the reference is only
+    // unique under its source structure node, so the same pair can match
+    // several -- and the mapping sheets have no node column to tell them
+    // apart.  Guessing (the old Dictionary indexer kept whichever loaded last)
+    // would attach the mapping to an arbitrary statement with no error, so an
+    // ambiguous reference is rejected instead.
+    private static (bool Found, bool Ambiguous) ResolveStatementRef(string statementKey, DbLookups lookups)
+    {
+        if (string.IsNullOrWhiteSpace(statementKey)) return (false, false);
+        var inFile = lookups.NewStatementKeyCounts.GetValueOrDefault(statementKey, 0);
+        var inDb = lookups.ExistingStatementKeyCounts.GetValueOrDefault(statementKey, 0);
+        var total = inFile + inDb;
+        return (total >= 1, total > 1);
     }
 
     // Resolve an obligation name against workbook + DB.  Returns (found,
@@ -694,22 +746,24 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
         {
             var releaseId = ResolveReleaseId(row["artifactCode"], row["versionNo"]);
             var nodeId    = ResolveNodeId(row["artifactCode"], row["versionNo"], row["structureNodeReference"]);
-            long? classificationId = null;
-            var classification = row["classificationCode"];
-            if (!string.IsNullOrWhiteSpace(classification))
-            {
-                var ckey = BuildReleaseKey(row["artifactCode"], row["versionNo"]) + "||" + classification;
-                if (lookups.ClassificationIdByKey.TryGetValue(ckey, out var cid)) classificationId = cid;
-            }
+            // 079: resolved after the insert, into the junction table.
+            // classification_id is retired -- still on the table so 079 can be
+            // rolled back, but nothing writes it any more.
+            var classificationIds = SplitClassificationCodes(row["classificationCode"])
+                .Select(code => lookups.ClassificationIdByKey.TryGetValue(
+                    BuildReleaseKey(row["artifactCode"], row["versionNo"]) + "||" + code, out var cid) ? cid : (long?)null)
+                .Where(cid => cid.HasValue)
+                .Select(cid => cid!.Value)
+                .Distinct()
+                .ToList();
             var id = await ExecScalarAsync(conn, tx, ct,
-                @"INSERT INTO GRAC_New.framework_statement(release_id,structure_node_id,classification_id,statement_reference,statement_title,statement_text,statement_type,remarks,display_order,status,entered_by,entered_dt)
-                  VALUES(@rel,@node,@class,@ref,@title,@text,@type,@rem,@ord,'Active',@by,SYSUTCDATETIME());
+                @"INSERT INTO GRAC_New.framework_statement(release_id,structure_node_id,statement_reference,statement_title,statement_text,statement_type,remarks,display_order,status,entered_by,entered_dt)
+                  VALUES(@rel,@node,@ref,@title,@text,@type,@rem,@ord,'Active',@by,SYSUTCDATETIME());
                   SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
                 new Dictionary<string, object?>
                 {
                     ["@rel"] = releaseId,
                     ["@node"] = nodeId,
-                    ["@class"] = (object?)classificationId ?? DBNull.Value,
                     ["@ref"] = row["statementReference"],
                     ["@title"] = (object?)row["statementTitle"] ?? DBNull.Value,
                     ["@text"] = row["statementText"],
@@ -718,6 +772,26 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
                     ["@ord"] = ParseLong(row["displayOrder"]) ?? 0,
                     ["@by"] = enteredBy
                 });
+            foreach (var classificationId in classificationIds)
+                await ExecScalarAsync(conn, tx, ct,
+                    @"INSERT INTO GRAC_New.framework_statement_classification_map(framework_statement_id,statement_classification_id,status,entered_by,entered_dt)
+                      VALUES(@stmt,@class,'Active',@by,SYSUTCDATETIME());
+                      SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
+                    new Dictionary<string, object?>
+                    {
+                        ["@stmt"] = id,
+                        ["@class"] = classificationId,
+                        ["@by"] = enteredBy
+                    });
+            // Release-level key, and yes, two statements sharing a reference
+            // under different nodes will overwrite each other here.  That is
+            // harmless: this map is read ONLY by ResolveStatementId, which
+            // serves the two mapping sheets, and validation has already
+            // rejected every mapping row whose reference is ambiguous within
+            // its release.  So no surviving row can observe the loser.
+            //
+            // Keying it by node instead would not help -- the mapping sheets
+            // have no node column to look it up with.
             newStatement[BuildStatementKey(row["artifactCode"], row["versionNo"], row["statementReference"])] = id;
         }
         if (newStatement.Count > 0) counts["framework-statements"] = newStatement.Count;
@@ -885,8 +959,31 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
         ((artifactCode ?? "").Trim() + "||" + (versionNo ?? "").Trim()).ToLowerInvariant();
     private static string BuildNodeKey(string? artifactCode, string? versionNo, string? nodeReference) =>
         (BuildReleaseKey(artifactCode, versionNo) + "||" + (nodeReference ?? "").Trim()).ToLowerInvariant();
+    // Release + reference.  Post-061 this is NOT an identity -- two nodes in
+    // one release may share a reference -- so it is only safe to resolve with
+    // when ResolveStatementRef says it is unambiguous.
     private static string BuildStatementKey(string? artifactCode, string? versionNo, string? statementReference) =>
         (BuildReleaseKey(artifactCode, versionNo) + "||" + (statementReference ?? "").Trim()).ToLowerInvariant();
+
+    // Release + node + reference.  This IS the identity of a statement after
+    // migration 061, and it is what the SourceStatement sheet is validated on.
+    private static string BuildStatementNodeKey(string? artifactCode, string? versionNo,
+                                                string? structureNodeReference, string? statementReference) =>
+        (BuildNodeKey(artifactCode, versionNo, structureNodeReference)
+         + "||" + (statementReference ?? "").Trim()).ToLowerInvariant();
+
+    // 079: classificationCode carries a list now.  Pipe, semicolon and comma
+    // are all accepted because people type whichever their keyboard offers
+    // and a classification code is a short token that contains none of them.
+    // One code splits to a list of one, so every file written before 079
+    // still loads with no change.
+    internal static List<string> SplitClassificationCodes(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? new List<string>()
+            : value.Split(new[] { '|', ';', ',' }, StringSplitOptions.RemoveEmptyEntries)
+                   .Select(part => part.Trim())
+                   .Where(part => part.Length > 0)
+                   .ToList();
 
     private static object ParseDate(string? value)
     {
@@ -1008,15 +1105,23 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
             lk.ClassificationIdByKey[key] = r.GetInt64(0);
             lk.ExistingClassificationKeys.Add(key);
         });
-        await Read(@"SELECT fs.framework_statement_id,a.artifact_code,rl.version_no,fs.statement_reference
+        // The node reference joins in because a statement's identity is
+        // (release, node, reference) after migration 061.  The release-level
+        // key is still loaded, but counted rather than trusted -- see
+        // ResolveStatementRef.
+        await Read(@"SELECT fs.framework_statement_id,a.artifact_code,rl.version_no,fs.statement_reference,n.node_reference
                      FROM GRAC_New.framework_statement fs
                      JOIN GRAC_New.release rl ON rl.release_id=fs.release_id
                      JOIN GRAC_New.artifact a ON a.artifact_id=rl.artifact_id
+                     JOIN GRAC_New.source_structure_node n ON n.structure_node_id=fs.structure_node_id
                      WHERE fs.status='Active'", r =>
         {
             var key = BuildStatementKey(r.GetString(1), r.GetString(2), r.GetString(3));
             lk.StatementIdByKey[key] = r.GetInt64(0);
             lk.ExistingStatementKeys.Add(key);
+            lk.ExistingStatementKeyCounts[key] = lk.ExistingStatementKeyCounts.GetValueOrDefault(key, 0) + 1;
+            lk.ExistingStatementNodeKeys.Add(
+                BuildStatementNodeKey(r.GetString(1), r.GetString(2), r.GetString(4), r.GetString(3)));
         });
         await Read("SELECT requirement_id,requirement_code FROM GRAC_New.requirement WHERE status='Active'", r =>
         {
@@ -1065,7 +1170,29 @@ public sealed class BulkUploadService(IConfiguration configuration, ILogger<Bulk
         public Dictionary<string, long> ReleaseIdByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, long> NodeIdByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, long> ClassificationIdByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        // Statement references stopped being unique within a release in
+        // migration 061 -- they are unique under their Source Structure node
+        // now.  So the release-level key can legitimately match more than one
+        // statement, and StatementIdByKey (last write wins) is no longer a
+        // safe way to resolve a mapping row on its own.
+        //
+        // Same shape as the obligation-name lookup below and for the same
+        // reason: keep the id map for the unambiguous case, and keep counts so
+        // callers can REJECT the ambiguous case instead of silently binding a
+        // mapping to whichever statement happened to load last.  Silent wrong
+        // mappings are far worse than a rejected upload.
+        //
+        // ExistingStatementNodeKeys carries the real post-061 identity
+        // (release + node + reference) and is what the SourceStatement sheet
+        // validates against, so two nodes may each declare a '1.a'.  There is
+        // no "new" counterpart: duplicates *within* the workbook are caught by
+        // the per-sheet `seen` set in ValidateAllSheets, and no other sheet
+        // can name a statement by node.
         public Dictionary<string, long> StatementIdByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int>  ExistingStatementKeyCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int>  NewStatementKeyCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> ExistingStatementNodeKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, long> ExistingRequirementCodes { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         // Obligation Master is a global entity (post-019) referenced by name.
