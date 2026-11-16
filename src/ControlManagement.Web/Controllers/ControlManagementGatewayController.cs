@@ -23,7 +23,11 @@ public sealed class ControlManagementGatewayController(SecureRepositoryClient cl
     // permission area rather than one of their own.
     private static readonly HashSet<string> ObligationStatementMapReads = new(StringComparer.OrdinalIgnoreCase)
     {
-        "obligation-statement-mappings", "obligation-statement-releases"
+        "obligation-statement-mappings", "obligation-statement-releases",
+        // 088: the Obligation Master's Practice Mapping picker. Gated on
+        // Obligations like its siblings -- it is read from that page, which
+        // already requires VIEW there.
+        "statement-practice-options"
     };
 
     [HttpGet("{entityType}")]
@@ -48,9 +52,17 @@ public sealed class ControlManagementGatewayController(SecureRepositoryClient cl
                     // Source Statement mapping reads (056) piggy-back on
                     // Obligations for the same reason: both pages that call
                     // them already require VIEW on Obligations to open.
-                    : ObligationStatementMapReads.Contains(entityType)
-                        ? "obligations"
-                        : entityType;
+                    // 087: the Source Statement view panel is gated on the
+                    // page it is read from instead -- that page already
+                    // requires VIEW on framework-statements to open, and
+                    // 'obligations' would 403 it for a Statement reviewer.
+                    // Checked BEFORE ObligationStatementMapReads, which does
+                    // not contain it, so the order is belt and braces.
+                    : entityType.Equals("statement-practice-obligations", StringComparison.OrdinalIgnoreCase)
+                        ? "framework-statements"
+                        : ObligationStatementMapReads.Contains(entityType)
+                            ? "obligations"
+                            : entityType;
         if (!permissionPolicy.IsAllowed(roles, permissionArea, "VIEW")) return Forbid();
         NavigationContext? context;
         try { context = ResolveNavigationContext(token, code, entityType); }

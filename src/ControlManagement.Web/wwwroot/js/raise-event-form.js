@@ -150,39 +150,39 @@
     // operator commits than to hand back an empty checklist afterwards.
     //
     // KNOWN DEFECT -- this count OVERSTATES.  The filter below matches every
-    // Assurance obligation.  What actually gets raised comes from
-    // fn_cm_assurance_specs_for_event(@event_type_id), which also requires
-    // trigger_mode = 'EventDriven' AND a matching event_type_id.  A Scheduled
-    // assurance, or one pointed at a different event, is counted here but
-    // never generated.
+    // Event Response obligation.  What actually gets raised comes from
+    // fn_cm_assurance_specs_for_event(@event_type_id), which (since 086)
+    // reads Event Response rows for the selected event only.  One pointed at
+    // a different event is counted here but never generated.
     //
-    // Not fixable client-side: trigger_mode and event_type_id live in
-    // obligation_assurance_spec, which the 'obligations' list does not
+    // Not fixable client-side: event_type_id lives in
+    // obligation_event_response, which the 'obligations' list does not
     // project.  The fix is to expose the existing TVF as a read branch so the
     // preview and the raise path share ONE rule instead of duplicating it.
     // Deferred deliberately until after the first build / browser pass.
     async function loadPreview() {
         try {
             const rows = await fetchRows("obligations", { status: "Active" });
+            // 086: event-driven obligations are Event Response, not Assurance.
             const matches = rows.filter(r =>
-                String(r.TypeCode ?? "") === "Assurance");
+                String(r.TypeCode ?? "") === "EventResponse");
 
             previewCard.hidden = false;
             if (matches.length === 0) {
-                previewSub.textContent = "Assurances that will be raised for this event.";
+                previewSub.textContent = "Event Response obligations that will be raised for this event.";
                 previewHost.innerHTML = `<div class="ecl-empty">
-                    No Assurance obligations exist yet. The checklist will be empty until at least
-                    one is classified as event driven and pointed at this event.
+                    No Event Response obligations exist yet. The checklist will be empty until at least
+                    one is pointed at this event.
                 </div>`;
                 return;
             }
-            // The obligations list does not carry the trigger classification,
-            // so this is an upper bound rather than an exact count.  The
-            // authoritative set is computed by sp_cm_assurance_occurrence_raise.
+            // The obligations list does not carry the event, so this is an
+            // upper bound rather than an exact count.  The authoritative set
+            // is computed by sp_cm_assurance_occurrence_raise.
             previewSub.textContent = "Exact items are resolved when the event is raised.";
             previewHost.innerHTML = `<div class="ecl-empty">
-                ${matches.length} Assurance obligation${matches.length === 1 ? "" : "s"} exist.
-                Those configured as event driven for this event will be added to the checklist.
+                ${matches.length} Event Response obligation${matches.length === 1 ? "" : "s"} exist.
+                Those pointed at this event will be added to the checklist.
             </div>`;
         } catch {
             hidePreview();

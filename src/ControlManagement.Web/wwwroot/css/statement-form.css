@@ -53,6 +53,12 @@
     align-items: start;
 }
 
+/* Authority / Artifact / Release row above the source tree. */
+.statement-form-grid.release-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 12px;
+}
+
 .statement-form-grid .form-field {
     min-width: 0;
 }
@@ -112,7 +118,177 @@
 
 @media (max-width: 900px) {
     .statement-form-grid,
+    .statement-form-grid.release-grid,
     .statement-form-grid.context-grid {
         grid-template-columns: 1fr;
     }
+}
+
+/* ---------------------------------------------------------------
+   087: Mapped Practices & Obligations panel, Source Statement view.
+
+   Deliberately matched to the obligation preview in Practices - Obligation
+   Mapping (.om-preview-chip / .om-ob-dialog-section in
+   obligation-mapping-form.css) so the two read as one product. Copied rather
+   than shared: pulling that whole stylesheet onto this page to reuse four
+   rules would drag in the matrix grid with it.
+
+   Literal hex values, matching the rest of this file -- it predates the
+   var(--grac-*) tokens and mixing the two would leave the panel a slightly
+   different shade of white from the cards above it.
+   --------------------------------------------------------------- */
+.statement-coverage {
+    margin-top: 12px;
+}
+
+.statement-coverage-summary {
+    color: #64728a;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* One block per mapped Practice. The left rule is the whole visual cue that
+   everything indented under it belongs to the practice named at the top. */
+.sc-practice {
+    border-left: 3px solid #dbe4f0;
+    padding-left: 12px;
+}
+
+.sc-practice + .sc-practice {
+    border-top: 1px solid #eef2f8;
+    margin-top: 14px;
+    padding-top: 14px;
+}
+
+.sc-practice-head {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sc-practice-head h3 {
+    color: #172033;
+    font-size: 14px;
+    font-weight: 800;
+    margin: 0;
+}
+
+.sc-code {
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.sc-count {
+    color: #64728a;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+/* Label + value, borrowed from .om-ob-dialog-section. The uppercase label is
+   what makes a wall of text readable -- it is the answer to "what is this
+   field". */
+.sc-block {
+    margin-top: 8px;
+}
+
+.sc-block h4 {
+    color: #40506b;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    margin: 0 0 3px;
+    text-transform: uppercase;
+}
+
+.sc-block p {
+    color: #263450;
+    font-size: 12.5px;
+    line-height: 1.45;
+    margin: 0;
+    white-space: pre-wrap;   /* statement and action text is authored with breaks */
+}
+
+/* Short facts, borrowed from .om-preview-chip. */
+.sc-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 8px;
+    margin-top: 8px;
+}
+
+.sc-chip {
+    align-items: baseline;
+    background: #fff;
+    border: 1px solid #d7e0ec;
+    border-radius: 999px;
+    color: #172033;
+    display: inline-flex;
+    font-size: 11.5px;
+    gap: 4px;
+    padding: 2px 9px;
+}
+
+.sc-chip strong {
+    color: #344054;
+    font-weight: 700;
+}
+
+.sc-obligations {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+}
+
+/* Obligations sit on a tinted card so the eye can tell "this is a child of
+   the practice" from "this is the next practice". */
+.sc-obligation {
+    background: #f8fafd;
+    border: 1px solid #e7edf6;
+    border-radius: 6px;
+    padding: 9px 11px;
+}
+
+.sc-obligation + .sc-obligation {
+    margin-top: 8px;
+}
+
+.sc-obligation-head {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sc-obligation-head h4 {
+    color: #172033;
+    font-size: 13px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.sc-type {
+    background: #eaf0fb;
+    border-radius: 10px;
+    color: #1d4ed8;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .03em;
+    padding: 1px 7px;
+    text-transform: uppercase;
+}
+
+.sc-none,
+.sc-empty {
+    background: #f7f9fc;
+    border: 1px dashed #d7e0ec;
+    border-radius: 6px;
+    color: #667085;
+    font-size: 11.5px;
+    font-style: italic;
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    text-align: center;
 }

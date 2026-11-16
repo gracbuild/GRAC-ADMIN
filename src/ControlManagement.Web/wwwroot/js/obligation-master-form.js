@@ -116,48 +116,50 @@
                 { name: "responsibleParty",     label: "Responsible Party",   type: "text", hidden: true }
             ]
         },
-        // Assurance carries a cascade the other types do not:
-        //   Trigger Mode -> (Scheduled ? Frequency : Domain -> Event)
-        // `controls: true` re-renders the panel on change; `showWhen` decides
-        // which half of the cascade is live.  Every option comes from a table
-        // -- trigger modes from reference_option, domains and events from
-        // event_type_master -- so a new domain is a data change, not a release.
+        // Migration 086: an Assurance obligation is SCHEDULED only, so the
+        // panel no longer asks for a trigger mode -- the frequency is the
+        // whole "when".  An obligation raised every time something happens
+        // is an Event Response (below).  sp_cm_obligation_assurance_save
+        // stamps trigger_mode = 'Scheduled' itself.
         Assurance: {
             heading: "Assurance Spec",
-            subheading: "What must be verified, and what triggers it.",
+            subheading: "What must be verified, and how often.",
             fields: [
                 { name: "verificationMethod", label: "Verification Method", type: "textarea", required: true, full: true },
-                { name: "triggerMode",        label: "Trigger Mode",        type: "trigger-mode", required: true, controls: true,
-                  hint: "Scheduled runs on a frequency; event driven runs each time the event occurs." },
                 { name: "assuranceFrequencyId", label: "Assurance Frequency", type: "reference", refGroup: "frequency-types",
-                  required: true, showWhen: () => triggerModeCode() === "Scheduled" },
-                // Domain is a UI-only step: the server stores only the leaf
-                // event, which already knows its parent.
-                { name: "eventDomainId",      label: "Event Domain",        type: "event-domain", required: true, controls: true, transient: true,
-                  showWhen: () => triggerModeCode() === "EventDriven" },
-                { name: "eventTypeId",        label: "Event",               type: "event-leaf", required: true,
-                  showWhen: () => triggerModeCode() === "EventDriven",
-                  hint: "This assurance is raised every time the selected event occurs." },
-                // Interval, not a date: the rule applies to every future
-                // occurrence, so the runtime layer resolves this against the
-                // event date into a concrete due date per checklist item.
-                { name: "slaDays",            label: "Due Within (days)",   type: "number",
-                  showWhen: () => triggerModeCode() === "EventDriven",
-                  hint: "Days after the event to complete this. Leave blank for no deadline." },
+                  required: true },
                 // Removed from the panel; see the `hidden: true` note above.
                 { name: "scope",              label: "Scope",               type: "text", hidden: true },
                 { name: "assuranceParty",     label: "Assurance Party",     type: "text", hidden: true }
             ]
         },
+        // Event Response carries the event cascade (086, moved here from
+        // Assurance):  People / Asset -> the event (Onboarding, Offboarding,
+        // Commissioning, Decommissioning).  `controls: true` re-renders the
+        // panel on change, so the Event list follows the People / Asset
+        // choice.  Both levels come from event_type_master, so a new event is
+        // a data change, not a release.
         EventResponse: {
             heading: "Event Response",
-            subheading: "If X occurs, do Y within SLA.",
+            subheading: "When the event occurs, what must be done and within how many days.",
             fields: [
-                { name: "triggerEvent",   label: "Trigger Event",   type: "textarea", required: true, full: true },
+                // UI-only step: the server stores only the leaf event, which
+                // already knows its parent.
+                { name: "eventDomainId",  label: "Applies To",      type: "event-domain", required: true, controls: true, transient: true,
+                  hint: "People or Asset." },
+                { name: "eventTypeId",    label: "Event",           type: "event-leaf", required: true,
+                  hint: "This response is raised every time the selected event occurs." },
                 { name: "responseAction", label: "Response Action", type: "textarea", required: true, full: true },
-                { name: "slaValue",       label: "SLA Value",       type: "number" },
-                { name: "slaUnit",        label: "SLA Unit",        type: "select", options: ["", "Hours", "Days", "Weeks", "Months", "Years"] },
+                // Interval, not a date: the rule applies to every future
+                // occurrence, so the runtime layer resolves this against the
+                // event date into a concrete due date.  Days only (086) --
+                // SLA Value / SLA Unit were converted to days and retired.
+                { name: "slaDays",        label: "Due Within (days)", type: "number",
+                  hint: "Days after the event to complete this. Leave blank for no deadline." },
                 // Removed from the panel; see the `hidden: true` note above.
+                // Trigger Event is the free text 086 replaced with the event
+                // picker -- kept so a stored value is not wiped on edit.
+                { name: "triggerEvent",   label: "Trigger Event",   type: "textarea", hidden: true },
                 { name: "escalationPath", label: "Escalation Path", type: "text", hidden: true }
             ]
         },
@@ -201,9 +203,8 @@
     // A new row starts Recurring so forgetting the field cannot quietly
     // un-require a piece of evidence.
     const DEFAULT_EVIDENCE_CADENCE = "Recurring";
-    // Assurance trigger cascade vocabulary (033).
-    let triggerModeOptions = [];      // [{ value: code, label }]
-    let eventTypes         = [];      // flat tree rows from event_type_master
+    // Event cascade vocabulary (033; on Event Response since 086).
+    let eventTypes        = [];      // flat tree rows from event_type_master
     let evidenceRows      = [];   // [{ evidenceTypeId, frequencyId, retentionRequirement, remarks }]
     let currentTypeCode   = "";   // the type currently rendered
     let loadedTypeCode    = "";   // the type as loaded from the server
@@ -264,6 +265,9 @@
         // everything else -- so loadStatementMap swallows into an inline
         // message of its own.
         await loadStatementMap();
+        // 088: after the statements, because the picker's Available column is
+        // derived from the statement selection loadStatementMap just resolved.
+        await loadPracticeOptions();
 
         // Duplicate detection: run once on open (so an edited record with saved
         // keywords shows its peers immediately) and on every keystroke after.
@@ -378,11 +382,9 @@
         // behind a working-looking dropdown, so the grid reports it instead
         // (see renderEvidence) rather than inventing options.
 
-        // The lookup value IS the stable code ('Scheduled' / 'EventDriven') --
-        // obligation_assurance_spec stores the code rather than an FK, because
-        // a CHECK constraint cannot resolve a foreign key (see migration 033).
-        // The label is free to be renamed in admin without breaking the cascade.
-        triggerModeOptions = byKey("assurance-trigger-modes");
+        // Assurance trigger modes are no longer read: since migration 086 an
+        // Assurance obligation is Scheduled only and the save procedure
+        // stamps the mode itself.
 
         statusSelect.innerHTML = statusOptions
             .map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
@@ -413,11 +415,6 @@
     function eventLeaves(domainId) {
         if (!domainId) return [];
         return eventTypes.filter(e => !e.isDomain && e.parentId === String(domainId));
-    }
-    // Current trigger mode as its stable code, not its label.
-    function triggerModeCode() {
-        // The stored value is already the code, so no id -> code resolution.
-        return String(typedDetailValues.triggerMode ?? "");
     }
 
     // ---- load existing obligation ------------------------------------
@@ -476,8 +473,9 @@
             // stored column.  The get proc returns the parent domain of the
             // saved event as EventDomainId so the first cascade level can be
             // pre-selected on edit; without this the Event dropdown would
-            // render empty even though an event is saved.
-            if (typeCode === "Assurance") {
+            // render empty even though an event is saved.  The event lives on
+            // the Event Response spec since migration 086.
+            if (typeCode === "EventResponse") {
                 const domain = row.EventDomainId ?? row.eventDomainId;
                 typedDetailValues.eventDomainId =
                     domain === null || domain === undefined ? "" : String(domain);
@@ -585,8 +583,10 @@
         // Two independent reasons a field is not drawn:
         //   hidden   -- retired from the UI for good, but still carried in the
         //               payload so its stored value survives an edit.
-        //   showWhen -- the Assurance cascade: only the live half of
-        //               Scheduled-vs-EventDriven is rendered at any time.
+        //   showWhen -- a field that only applies in some states of the
+        //               panel (none of the current types uses it since 086
+        //               removed the Assurance trigger mode; kept because
+        //               buildTypedDetailPayload honours it).
         // Only showWhen affects what the payload sends (see
         // buildTypedDetailPayload); hidden fields are sent as they were loaded.
         const visible = schema.fields.filter(f =>
@@ -602,19 +602,11 @@
 
             if (field?.controls) {
                 // A controlling field changes which other fields exist, so it
-                // re-renders the panel.  Clear whatever it invalidates first,
-                // otherwise a stale event could survive a switch back to
-                // Scheduled and trip the CHECK constraint on save.
+                // re-renders the panel.  Clear whatever it invalidates first:
+                // an event chosen under People must not survive a switch to
+                // Asset.
                 el.addEventListener("change", () => {
                     commit();
-                    if (name === "triggerMode") {
-                        const code = triggerModeCode();
-                        if (code !== "EventDriven") {
-                            typedDetailValues.eventDomainId = "";
-                            typedDetailValues.eventTypeId = "";
-                        }
-                        if (code !== "Scheduled") typedDetailValues.assuranceFrequencyId = "";
-                    }
                     if (name === "eventDomainId") typedDetailValues.eventTypeId = "";
                     renderTypedDetail();
                 });
@@ -653,18 +645,16 @@
                 + frequencyOptions.map(o =>
                     `<option value="${escapeHtml(o.value)}"${o.value === String(value) ? " selected" : ""}>${escapeHtml(o.label)}</option>`).join("")
                 + `</select>`;
-        } else if (field.type === "trigger-mode") {
-            control = optionSelect(field, value, triggerModeOptions, "-- Select Mode --", dis);
         } else if (field.type === "event-domain") {
             control = optionSelect(field, value,
                 eventDomains().map(d => ({ value: d.id, label: d.name })),
-                "-- Select Domain --", dis);
+                "-- Select People / Asset --", dis);
         } else if (field.type === "event-leaf") {
-            // Depends on the domain chosen one step earlier in the cascade.
+            // Depends on the People / Asset choice one step earlier.
             const domainId = String(typedDetailValues.eventDomainId ?? "");
             const leaves = eventLeaves(domainId).map(l => ({ value: l.id, label: l.name }));
             control = optionSelect(field, value, leaves,
-                domainId ? "-- Select Event --" : "-- Select a domain first --",
+                domainId ? "-- Select Event --" : "-- Select People / Asset first --",
                 domainId ? dis : " disabled");
         } else {
             control = `<input type="text" data-typed-field="${escapeHtml(field.name)}" value="${escapeHtml(value)}"${dis} />`;
@@ -747,18 +737,61 @@
 
     // ---- Source Statement Mapping (056) ------------------------------
     //
-    // A deliberate port of the Practice form's Framework Statement Mapping
-    // tree (repository.js: initRequirementControlMapping and friends) rather
-    // than a new control.  The two screens map the same statements for the
-    // same reason, so they use the same markup, the same .req-tree-* classes
-    // out of repository-actions.css, and the same Release -> Source Structure
-    // -> Statement shape.  Copied rather than shared because repository.js is
-    // an IIFE over the generic list/dialog screens with no export surface;
-    // extracting a module for it is worth doing, but not inside this change.
+    // Unmapped | > < | Mapped dual list, the same pattern as Practices -
+    // Statement Mapping.  Both sides show the Authority -> Release -> Source
+    // Structure -> Framework Statement hierarchy; the left keeps only the
+    // statements not mapped yet, the right only the mapped ones.  Ticking
+    // statements and pressing > or < moves them between the two lists in
+    // the browser only -- nothing is written until Save, which sends what
+    // sits in the Mapped list (statementSelected), exactly as before.
+    //
+    // The two-panel layout is built here rather than in the view so the
+    // change ships with the script; the view's single tree and search box
+    // are hidden.
+
+    const statementPicked = { left: new Set(), right: new Set() };
+    let statementOriginal = new Set();      // server's mapped set, for the badge
+    const statementPanels = {};             // side -> { tree, search, count }
+    let statementMoveRight = null, statementMoveLeft = null;
+
+    function buildStatementDualLayout() {
+        const map = statementTreeHost?.closest(".omf-statement-map");
+        if (!map || map.querySelector(".omf-dual")) return;
+        map.querySelector(".requirement-control-head")?.setAttribute("hidden", "");
+        statementTreeHost.hidden = true;
+        const note = map.querySelector(".control-source-note");
+        if (note) note.innerHTML = "Release &rarr; Source Structure &rarr; Framework Statements. Tick Framework Statements and use "
+            + "<strong>&gt;</strong> to map them or <strong>&lt;</strong> to remove them; changes apply when the Obligation is saved. "
+            + "Leave Mapped empty to keep the obligation available on every release.";
+        const panel = (side, title, hint) =>
+            `<section class="source-map-panel omf-dual-panel">`
+            + `<div class="source-map-panel-head"><div><strong>${title}</strong><small data-omf-count="${side}">0 selected</small><small class="map-hint">${hint}</small></div>`
+            + `<input type="search" data-omf-search="${side}" placeholder="Search ${side === "left" ? "unmapped" : "mapped"}..." /></div>`
+            + `<div class="requirement-control-tree omf-dual-tree" data-omf-tree="${side}"></div></section>`;
+        const actions = readonly ? `<div class="omf-dual-actions"></div>`
+            : `<div class="omf-dual-actions">`
+            + `<button type="button" class="button" data-omf-move="right" title="Map selected statements" aria-label="Map selected statements"><i class="fa-solid fa-angle-right"></i></button>`
+            + `<button type="button" class="button" data-omf-move="left" title="Remove selected statements" aria-label="Remove selected statements"><i class="fa-solid fa-angle-left"></i></button>`
+            + `</div>`;
+        statementTreeHost.insertAdjacentHTML("afterend",
+            `<div class="omf-dual">${panel("left", "Unmapped Framework Statements", "Framework Statements not mapped to this obligation.")}`
+            + `${actions}${panel("right", "Mapped Framework Statements", "Framework Statements this obligation is written against.")}</div>`);
+        for (const side of ["left", "right"]) {
+            statementPanels[side] = {
+                tree: map.querySelector(`[data-omf-tree="${side}"]`),
+                search: map.querySelector(`[data-omf-search="${side}"]`),
+                count: map.querySelector(`[data-omf-count="${side}"]`)
+            };
+        }
+        statementMoveRight = map.querySelector('[data-omf-move="right"]');
+        statementMoveLeft = map.querySelector('[data-omf-move="left"]');
+    }
 
     async function loadStatementMap() {
         if (!statementTreeHost) return;
-        statementTreeHost.innerHTML = `<div class="similar-empty">Loading framework statements...</div>`;
+        buildStatementDualLayout();
+        const loading = `<div class="similar-empty">Loading framework statements...</div>`;
+        Object.values(statementPanels).forEach(panel => { if (panel.tree) panel.tree.innerHTML = loading; });
         try {
             const [nodes, rows] = await Promise.all([
                 fetchRows("source-structure", { status: "" }),
@@ -771,40 +804,274 @@
                 !["inactive", "retired"].includes(String(node.Status || "").toLowerCase()));
             statementRows = rows;
             statementSelected = new Set(rows.filter(isMappedRow).map(statementId));
+            statementOriginal = new Set(statementSelected);
         } catch (error) {
             statementNodes = [];
             statementRows = [];
-            statementTreeHost.innerHTML =
-                `<div class="similar-empty">${escapeHtml(error.message || "Could not load framework statements.")}</div>`;
+            const failed = `<div class="similar-empty">${escapeHtml(error.message || "Could not load framework statements.")}</div>`;
+            Object.values(statementPanels).forEach(panel => { if (panel.tree) panel.tree.innerHTML = failed; });
             return;
         }
         renderStatementTree();
 
-        // Search and collapse are wired in view mode too: a reviewer reading a
-        // hundred-statement tree needs to narrow and fold it just as much as an
-        // editor does, and neither changes anything they could save.  Only the
-        // checkbox listener below is gated on readonly.
-        statementSearchBox?.addEventListener("input", renderStatementTree);
-        statementTreeHost.addEventListener("click", event => {
-            const toggle = event.target.closest("[data-omf-node-toggle]");
-            if (!toggle) return;
-            event.preventDefault();
-            const key = toggle.dataset.omfNodeToggle;
-            if (statementCollapsed.has(key)) statementCollapsed.delete(key);
-            else statementCollapsed.add(key);
-            renderStatementTree();
-        });
-
+        // Search and collapse are wired in view mode too: a reviewer needs to
+        // narrow and fold a long tree as much as an editor does, and neither
+        // changes anything that could be saved.
+        for (const side of ["left", "right"]) {
+            const panel = statementPanels[side];
+            panel.search?.addEventListener("input", () => renderStatementSide(side));
+            panel.tree?.addEventListener("click", event => {
+                const toggle = event.target.closest("[data-omf-node-toggle]");
+                if (!toggle) return;
+                event.preventDefault();
+                const key = `${side}|${toggle.dataset.omfNodeToggle}`;
+                if (statementCollapsed.has(key)) statementCollapsed.delete(key);
+                else statementCollapsed.add(key);
+                renderStatementSide(side);
+            });
+            if (readonly) continue;
+            panel.tree?.addEventListener("change", event => {
+                const box = event.target.closest("[data-omf-statement]");
+                if (!box) return;
+                if (box.checked) statementPicked[side].add(String(box.value));
+                else statementPicked[side].delete(String(box.value));
+                updateStatementCount();
+            });
+        }
         if (readonly) return;
-        // Delegated so the handler survives every re-render; the checkbox
-        // writes straight into statementSelected, which is what Save reads.
-        statementTreeHost.addEventListener("change", event => {
-            const box = event.target.closest("[data-omf-statement]");
-            if (!box) return;
-            if (box.checked) statementSelected.add(String(box.value));
-            else statementSelected.delete(String(box.value));
-            updateStatementCount();
+        // > maps the ticked Unmapped statements, < un-maps the ticked Mapped
+        // ones.  Only statementSelected changes; Save does the rest.
+        statementMoveRight?.addEventListener("click", () => {
+            statementPicked.left.forEach(id => statementSelected.add(id));
+            statementPicked.left.clear();
+            renderStatementTree();
+            // 088: the Available practices are derived from this selection, so
+            // the picker below has to be redrawn whenever it moves.
+            renderPracticeTree();
         });
+        statementMoveLeft?.addEventListener("click", () => {
+            statementPicked.right.forEach(id => statementSelected.delete(id));
+            statementPicked.right.clear();
+            renderStatementTree();
+            renderPracticeTree();
+        });
+    }
+
+
+    // ===============================================================
+    // 088: Practice Mapping picker.
+    //
+    // Mirrors the Source Statement dual list above it -- same .omf-dual
+    // shell, same > < semantics, same "nothing happens until Save".  What
+    // differs is where the Available column comes from: it is derived from
+    // the statement selection, so ticking a statement above changes the
+    // practices on offer here with no network in between.
+    //
+    // practiceOptions is every active (statement -> practice) pair, fetched
+    // once.  practiceSelected is the maker's chosen practice ids.
+    // ===============================================================
+    const practicePicked = { left: new Set(), right: new Set() };
+    const practiceSelected = new Set();     // requirement ids, as strings
+    let practiceOptions = [];               // rows from 'statement-practice-options'
+    let practiceLoadFailed = false;
+    const practicePanels = {};
+    let practiceMoveRight = null, practiceMoveLeft = null;
+
+    const practiceTreeHost   = document.querySelector("#omfPracticeTree");
+    const practiceSearchBox  = document.querySelector("#omfPracticeSearch");
+    const practiceCountLabel = document.querySelector("#omfPracticeCount");
+    const practiceNote       = document.querySelector("#omfPracticeNote");
+
+    function buildPracticeDualLayout() {
+        const map = practiceTreeHost?.closest(".omf-practice-map");
+        if (!map || map.querySelector(".omf-dual")) return;
+        map.querySelector(".requirement-control-head")?.setAttribute("hidden", "");
+        practiceTreeHost.hidden = true;
+        if (practiceNote) {
+            practiceNote.innerHTML = readonly
+                ? "Practices mapped to this obligation, for the Framework Statements selected above."
+                : "Practices mapped to the Framework Statements selected above. Tick practices and use "
+                  + "<strong>&gt;</strong> to map them or <strong>&lt;</strong> to remove them; changes apply when the "
+                  + "Obligation is saved. A practice is mapped for <em>every</em> selected statement it sits under.";
+        }
+        const panel = (side, title, hint) =>
+            `<section class="source-map-panel omf-dual-panel">`
+            + `<div class="source-map-panel-head"><div><strong>${title}</strong><small data-omf-pcount="${side}">0 selected</small><small class="map-hint">${hint}</small></div>`
+            + `<input type="search" data-omf-psearch="${side}" placeholder="Search ${side === "left" ? "available" : "mapped"}..." /></div>`
+            + `<div class="requirement-control-tree omf-dual-tree" data-omf-ptree="${side}"></div></section>`;
+        const actions = readonly ? `<div class="omf-dual-actions"></div>`
+            : `<div class="omf-dual-actions">`
+            + `<button type="button" class="button" data-omf-pmove="right" title="Map selected practices" aria-label="Map selected practices"><i class="fa-solid fa-angle-right"></i></button>`
+            + `<button type="button" class="button" data-omf-pmove="left" title="Remove selected practices" aria-label="Remove selected practices"><i class="fa-solid fa-angle-left"></i></button>`
+            + `</div>`;
+        practiceTreeHost.insertAdjacentHTML("afterend",
+            `<div class="omf-dual">${panel("left", "Available Practices", "Mapped to a selected Framework Statement, not yet to this obligation.")}`
+            + `${actions}${panel("right", "Mapped Practices", "Practices this obligation will be mapped to.")}</div>`);
+        for (const side of ["left", "right"]) {
+            practicePanels[side] = {
+                tree: map.querySelector(`[data-omf-ptree="${side}"]`),
+                search: map.querySelector(`[data-omf-psearch="${side}"]`),
+                count: map.querySelector(`[data-omf-pcount="${side}"]`)
+            };
+        }
+        practiceMoveRight = map.querySelector('[data-omf-pmove="right"]');
+        practiceMoveLeft = map.querySelector('[data-omf-pmove="left"]');
+    }
+
+    const practiceId = row => String(row?.PracticeId ?? row?.practiceId ?? "");
+
+    // One entry per practice reachable from the ticked statements, carrying the
+    // statement references it covers. Collapsing the pairs here is what makes
+    // the picker a flat practice list: the same practice under three selected
+    // statements is one row, and the save expands it back across all three.
+    function reachablePractices() {
+        const byPractice = new Map();
+        for (const row of practiceOptions) {
+            const statement = String(row.FrameworkStatementId ?? row.frameworkStatementId ?? "");
+            if (!statementSelected.has(statement)) continue;
+            const id = practiceId(row);
+            if (!id) continue;
+            if (!byPractice.has(id)) {
+                byPractice.set(id, {
+                    id,
+                    code: String(row.PracticeCode ?? row.practiceCode ?? ""),
+                    name: String(row.PracticeName ?? row.practiceName ?? ""),
+                    statements: []
+                });
+            }
+            const label = String(row.StatementReference ?? row.statementReference ?? "").trim();
+            const entry = byPractice.get(id);
+            if (label && !entry.statements.includes(label)) entry.statements.push(label);
+        }
+        return [...byPractice.values()].sort((a, b) => a.code.localeCompare(b.code));
+    }
+
+    // Only reachable practices are shown, and only reachable ones are saved --
+    // but practiceSelected is NOT pruned when a statement is unticked. Untick
+    // by accident, tick again, and the selection is still there. Pruning would
+    // have thrown it away silently.
+    function practiceMappingsPayload() {
+        const reachable = new Set(reachablePractices().map(entry => entry.id));
+        return [...practiceSelected].filter(id => reachable.has(id))
+            .map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+    }
+
+    function renderPracticeSide(side) {
+        const host = practicePanels[side]?.tree;
+        if (!host) return;
+        if (practiceLoadFailed) {
+            host.innerHTML = `<div class="similar-empty">Could not load practices.</div>`;
+            return;
+        }
+        if (!statementSelected.size) {
+            host.innerHTML = `<div class="similar-empty">Select a Framework Statement above to see its practices.</div>`;
+            return;
+        }
+        const term = String(practicePanels[side]?.search?.value || "").trim().toLowerCase();
+        const rows = reachablePractices()
+            .filter(entry => practiceSelected.has(entry.id) === (side === "right"))
+            .filter(entry => !term
+                || entry.code.toLowerCase().includes(term)
+                || entry.name.toLowerCase().includes(term));
+        if (!rows.length) {
+            host.innerHTML = `<div class="similar-empty">${
+                term ? "No practices match the search."
+                     : side === "right" ? "No practices mapped yet."
+                                        : "Every available practice is already mapped."}</div>`;
+            return;
+        }
+        host.innerHTML = rows.map(entry => {
+            const picked = practicePicked[side].has(entry.id);
+            // The statement references are the answer to "why is this practice
+            // here" -- without them a maker cannot tell which ticked statement
+            // pulled it in, and a flat list gives no other clue.
+            const via = entry.statements.length
+                ? `<small class="map-hint">via ${escapeHtml(entry.statements.join(", "))}</small>` : "";
+            // req-tree-control for the grid, hover and type scale -- but NOT
+            // req-tree-statement, which is a 4-column grid (checkbox, icon,
+            // text, trailing). This row has no icon, so the text would land in
+            // its 18px icon column and ellipsis away to "R...".
+            return `<label class="req-tree-control omf-practice-row">`
+                + `<input type="checkbox" data-omf-practice="${escapeHtml(entry.id)}" value="${escapeHtml(entry.id)}"`
+                + `${picked ? " checked" : ""}${readonly ? " disabled" : ""} />`
+                + `<span><strong>${escapeHtml(entry.code)}</strong> - ${escapeHtml(entry.name)}${via}</span></label>`;
+        }).join("");
+    }
+
+    function renderPracticeTree() {
+        // Drop ticks that no longer belong to the side they were made on --
+        // moving a practice across flips which list it is in.
+        for (const side of ["left", "right"]) {
+            practicePicked[side].forEach(id => {
+                if (practiceSelected.has(id) !== (side === "right")) practicePicked[side].delete(id);
+            });
+            renderPracticeSide(side);
+        }
+        updatePracticeCount();
+    }
+
+    function updatePracticeCount() {
+        const shown = practiceMappingsPayload().length;
+        if (practiceCountLabel) practiceCountLabel.textContent = `${shown} selected`;
+        for (const side of ["left", "right"]) {
+            const label = practicePanels[side]?.count;
+            if (!label) continue;
+            const total = reachablePractices()
+                .filter(entry => practiceSelected.has(entry.id) === (side === "right")).length;
+            label.textContent = `${total} ${side === "right" ? "mapped" : "available"} - ${practicePicked[side].size} selected`;
+        }
+        if (practiceMoveRight) practiceMoveRight.disabled = !practicePicked.left.size;
+        if (practiceMoveLeft) practiceMoveLeft.disabled = !practicePicked.right.size;
+    }
+
+    function bindPracticePicker() {
+        for (const side of ["left", "right"]) {
+            const panel = practicePanels[side];
+            panel?.search?.addEventListener("input", () => renderPracticeSide(side));
+            if (readonly) continue;
+            panel?.tree?.addEventListener("change", event => {
+                const box = event.target.closest("[data-omf-practice]");
+                if (!box) return;
+                if (box.checked) practicePicked[side].add(String(box.value));
+                else practicePicked[side].delete(String(box.value));
+                updatePracticeCount();
+            });
+        }
+        if (readonly) return;
+        practiceMoveRight?.addEventListener("click", () => {
+            practicePicked.left.forEach(id => practiceSelected.add(id));
+            practicePicked.left.clear();
+            renderPracticeTree();
+        });
+        practiceMoveLeft?.addEventListener("click", () => {
+            practicePicked.right.forEach(id => practiceSelected.delete(id));
+            practicePicked.right.clear();
+            renderPracticeTree();
+        });
+    }
+
+    async function loadPracticeOptions() {
+        if (!practiceTreeHost) return;
+        buildPracticeDualLayout();
+        Object.values(practicePanels).forEach(panel => {
+            if (panel.tree) panel.tree.innerHTML = `<div class="similar-empty">Loading practices...</div>`;
+        });
+        try {
+            practiceOptions = await fetchRows("statement-practice-options",
+                { id: ctx.obligationId || 0, status: "" }) || [];
+            practiceLoadFailed = false;
+            // IsMapped is this obligation's existing mapping for that exact
+            // (statement, practice) pair, so an edit opens with the Mapped
+            // column already right.
+            practiceOptions.forEach(row => {
+                if (isMappedRow(row)) practiceSelected.add(practiceId(row));
+            });
+        } catch {
+            practiceLoadFailed = true;
+            practiceOptions = [];
+        }
+        bindPracticePicker();
+        renderPracticeTree();
     }
 
     function isMappedRow(row) {
@@ -820,6 +1087,15 @@
 
     function updateStatementCount() {
         if (statementCountLabel) statementCountLabel.textContent = `${statementSelected.size} selected`;
+        for (const side of ["left", "right"]) {
+            const label = statementPanels[side]?.count;
+            if (!label) continue;
+            const total = side === "right" ? statementSelected.size
+                : statementRows.filter(row => statementId(row) && !statementSelected.has(statementId(row))).length;
+            label.textContent = `${total} ${side === "right" ? "mapped" : "unmapped"} · ${statementPicked[side].size} selected`;
+        }
+        if (statementMoveRight) statementMoveRight.disabled = !statementPicked.left.size;
+        if (statementMoveLeft) statementMoveLeft.disabled = !statementPicked.right.size;
     }
 
     // Authority and Release are not rows in source_structure_node -- they are
@@ -874,18 +1150,18 @@
         return roots;
     }
 
-    function flattenStatementTree(records) {
+    function flattenStatementTree(records, side) {
         const output = [];
         const walk = (items, depth) => items.forEach(item => {
             output.push({ row: item.row, depth, hasChildren: item.children.length > 0 });
-            if (!statementCollapsed.has(String(item.row.Id))) walk(item.children, depth + 1);
+            if (!statementCollapsed.has(`${side}|${item.row.Id}`)) walk(item.children, depth + 1);
         });
         walk(buildStatementTree(records), 0);
         return output;
     }
 
-    // A search that matched only leaves would strand them under folders that
-    // are no longer in the result set, so every ancestor of a match is kept.
+    // Every ancestor of a kept node is kept too, so a statement is never
+    // stranded under a folder that is not in the result set.
     function includeStatementAncestors(records, ids) {
         const byId = new Map(records.map(row => [String(row.Id), row]));
         const keep = new Set(ids);
@@ -900,34 +1176,53 @@
     }
 
     function renderStatementTree() {
-        if (!statementTreeHost) return;
-        const search = String(statementSearchBox?.value || "").trim().toLowerCase();
+        renderStatementSide("left");
+        renderStatementSide("right");
+    }
 
-        const rowsByNode = statementRows.reduce((map, row) => {
-            const key = String(row.StructureNodeId || "");
-            (map[key] ||= []).push(row);
-            return map;
-        }, {});
-
+    function renderStatementSide(side) {
+        const host = statementPanels[side]?.tree;
+        if (!host) return;
+        const search = String(statementPanels[side].search?.value || "").trim().toLowerCase();
         const records = statementHierarchy(statementNodes);
-        let visible = records;
-        if (search) {
-            const matched = new Set();
-            for (const row of records) {
-                const text = `${row.Authority || ""} ${row.Reference || ""} ${row.Title || ""} ${row.ArtifactCode || ""} ${row.Artifact || ""} ${row.Version || row.Release || ""}`.toLowerCase();
-                if (text.includes(search)) matched.add(String(row.Id));
+        const byId = new Map(records.map(row => [String(row.Id), row]));
+        const folderText = row => `${row.Authority || ""} ${row.Reference || ""} ${row.Title || ""} ${row.ArtifactCode || ""} ${row.Artifact || ""} ${row.Version || row.Release || ""}`.toLowerCase();
+        // A statement matches when its own text or any folder above it does.
+        const pathMatches = nodeId => {
+            let current = byId.get(String(nodeId));
+            while (current) {
+                if (folderText(current).includes(search)) return true;
+                current = current.ParentNodeId ? byId.get(String(current.ParentNodeId)) : null;
             }
-            for (const row of statementRows) {
-                const text = `${row.StatementReference || ""} ${row.StatementTitle || ""} ${row.StatementText || ""} ${row.ArtifactCode || ""} ${row.Release || ""}`.toLowerCase();
-                if (text.includes(search)) matched.add(String(row.StructureNodeId || ""));
-            }
-            visible = includeStatementAncestors(records, matched);
-        }
+            return false;
+        };
 
-        const html = flattenStatementTree(visible).map(({ row, depth, hasChildren }) => {
+        // Drop picks that are no longer on this side (moved, or filtered by
+        // a re-load) so the counts and buttons never act on hidden rows.
+        statementPicked[side].forEach(id => {
+            if (statementSelected.has(id) !== (side === "right")) statementPicked[side].delete(id);
+        });
+
+        const rowsByNode = {};
+        for (const row of statementRows) {
+            const id = statementId(row);
+            if (!id || statementSelected.has(id) !== (side === "right")) continue;
+            if (search) {
+                const text = `${row.StatementReference || ""} ${row.StatementTitle || ""} ${row.StatementText || ""} ${row.ArtifactCode || ""} ${row.Release || ""}`.toLowerCase();
+                if (!text.includes(search) && !pathMatches(row.StructureNodeId)) continue;
+            }
+            (rowsByNode[String(row.StructureNodeId || "")] ||= []).push(row);
+        }
+        // Only folders that lead to a statement on this side are shown.
+        const visible = includeStatementAncestors(records,
+            new Set(Object.keys(rowsByNode).filter(key => byId.has(key))));
+
+        const html = flattenStatementTree(visible, side).map(({ row, depth, hasChildren }) => {
             const nodeId = String(row.Id);
-            const collapsed = statementCollapsed.has(nodeId);
-            const toggle = hasChildren
+            const leaves = rowsByNode[nodeId] || [];
+            const expandable = hasChildren || leaves.length > 0;
+            const collapsed = statementCollapsed.has(`${side}|${nodeId}`);
+            const toggle = expandable
                 ? `<button type="button" class="req-tree-toggle" data-omf-node-toggle="${escapeHtml(nodeId)}"><i class="fa-solid fa-chevron-${collapsed ? "right" : "down"}"></i></button>`
                 : `<span class="tree-toggle-spacer"></span>`;
             const folderIcon = row.IsAuthorityGroup ? "fa-building-columns"
@@ -935,30 +1230,29 @@
             const folderClass = row.IsAuthorityGroup ? " authority" : row.IsReleaseGroup ? " release" : "";
             const nodeRow = `<div class="req-tree-source${folderClass}" style="--tree-depth:${depth}">${toggle}<i class="fa-solid ${folderIcon}"></i><span><strong>${escapeHtml(row.Reference || "")}</strong>${row.Reference ? " - " : ""}${escapeHtml(row.Title || "")}</span></div>`;
             if (collapsed) return nodeRow;
-
-            const leaves = (rowsByNode[nodeId] || [])
-                .filter(statement => !search
-                    || `${statement.StatementReference || ""} ${statement.StatementTitle || ""} ${statement.StatementText || ""} ${statement.ArtifactCode || ""} ${statement.Release || ""}`
-                        .toLowerCase().includes(search))
-                .map(statement => renderStatementRow(statement, depth + 1))
-                .join("");
-            return `${nodeRow}${leaves}`;
+            return nodeRow + leaves.map(statement => renderStatementRow(statement, depth + 1, side)).join("");
         }).join("");
 
-        statementTreeHost.innerHTML = html || `<div class="similar-empty">No framework statements found.</div>`;
+        const empty = search ? "No framework statements match the search."
+            : side === "right" ? "No framework statements mapped yet." : "No unmapped framework statements.";
+        host.innerHTML = html || `<div class="similar-empty">${empty}</div>`;
         updateStatementCount();
     }
 
-    function renderStatementRow(statement, depth) {
+    function renderStatementRow(statement, depth, side) {
         const id = statementId(statement);
         if (!id) return "";
-        const checked = statementSelected.has(id);
+        const picked = statementPicked[side].has(id);
         const reference = statement.StatementReference || "";
+        // Badge says where the row stands against what is saved: a row moved
+        // but not yet saved reads "To Map" / "To Remove".
+        const saved = statementOriginal.has(id);
+        const status = side === "right" ? (saved ? "Mapped" : "To Map") : (saved ? "To Remove" : "Available");
         return `<label class="req-tree-control req-tree-statement" style="--tree-depth:${depth}">`
-            + `<input type="checkbox" value="${escapeHtml(id)}" data-omf-statement${checked ? " checked" : ""}${readonly ? " disabled" : ""}>`
+            + `<input type="checkbox" value="${escapeHtml(id)}" data-omf-statement${picked ? " checked" : ""}${readonly ? " disabled" : ""}>`
             + `<i class="fa-solid fa-file-lines"></i>`
             + `<span><strong>${escapeHtml(reference)}</strong>${reference ? " - " : ""}${escapeHtml(statementLabel(statement))}</span>`
-            + `${badge(checked ? "Mapped" : "Available")}</label>`;
+            + `${badge(status)}</label>`;
     }
 
     // ---- save ---------------------------------------------------------
@@ -971,10 +1265,9 @@
 
         const schema = TYPE_SCHEMA[currentTypeCode];
         if (schema) {
-            // Only fields currently on screen can be required -- an Assurance
-            // spec set to Scheduled must not be blocked on the Event dropdown
-            // that the cascade has hidden, and nothing may block Save on a
-            // `hidden` field the maker has no way to fill in.
+            // Only fields currently on screen can be required -- nothing may
+            // block Save on a `hidden` field the maker has no way to fill in,
+            // or on a field a showWhen rule has taken off the panel.
             const missing = schema.fields
                 .filter(f => !f.hidden && (typeof f.showWhen !== "function" || f.showWhen()))
                 .filter(f => f.required && !String(typedDetailValues[f.name] ?? "").trim())
@@ -1036,6 +1329,17 @@
             // checker's field diff stays quiet.
             sourceStatements: [...statementSelected]
                 .map(Number).filter(Number.isFinite).sort((a, b) => a - b),
+            // 088: Practice Mapping.  Always sent, including as an empty
+            // array, for the same reason sourceStatements is: the SP reads an
+            // absent key as "leave the mapping alone" so the matrix screen and
+            // the upload paths are not disturbed, which means a maker who
+            // clears the Mapped column must send [] to actually clear it.
+            //
+            // Only practices reachable from the current statement selection go
+            // out -- see practiceMappingsPayload.  Sorted numerically so an
+            // unchanged selection serialises identically and the checker's
+            // field diff stays quiet.
+            practiceMappings: practiceMappingsPayload(),
             obligationTypeCode: currentTypeCode,
             typedDetailId: typedDetailId || 0,
             typedDetail: schema ? buildTypedDetailPayload(schema) : null
@@ -1082,10 +1386,10 @@
             // event, so sending it would be meaningless to the SP.
             if (f.transient) return;
 
-            // A field the CASCADE has hidden must be sent as NULL, not with a
-            // stale value.  Switching an Assurance spec from event-driven back
-            // to scheduled has to clear the event, otherwise the row violates
-            // ck_cm_assurance_spec_trigger.
+            // A field a showWhen rule has hidden must be sent as NULL, not
+            // with a stale value: "no longer applies" means clear it.  (This
+            // was the old Assurance Scheduled / Event Driven switch; since
+            // 086 no type uses showWhen, but the contract stands.)
             //
             // `f.hidden` is deliberately NOT consulted here.  A cascade-hidden
             // field means "this no longer applies, clear it"; a `hidden` field

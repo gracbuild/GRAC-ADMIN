@@ -196,6 +196,24 @@
   margin: 0;
 }
 
+/* "Select All" row (field.selectAll) between the search box and the list. */
+.checkbox-combo-all {
+  font-weight: 600;
+  border-bottom: 1px solid #eef1f6;
+  border-radius: 5px 5px 0 0;
+}
+
+/* display:flex above would otherwise override the hidden attribute used by
+   the search filter and by the Select All row when the list is empty. */
+.checkbox-combo-option[hidden] {
+  display: none;
+}
+
+.checkbox-combo.open.checkbox-combo-has-all .checkbox-combo-menu {
+  max-height: 225px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
 .checkbox-combo-empty {
   color: #98a2b3;
   display: block;
@@ -487,6 +505,48 @@ mark.similar-highlight {
   border: 1px solid #e2e8f0;
   border-radius: 11px;
   background: #f8fafc;
+}
+
+/* Practice Framework Statement Mapping: Unmapped | > < | Mapped.
+   Panels reuse .source-map-panel / -head; trees reuse .requirement-control-tree. */
+.req-dual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+.req-dual .req-dual-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: white;
+}
+.req-dual .req-dual-tree {
+  flex: 1;
+  min-height: 320px;
+  max-height: 430px;
+  border: 0;
+  border-radius: 0;
+}
+.req-dual-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.req-dual-actions .button {
+  min-width: 42px;
+  justify-content: center;
+}
+.req-dual-actions .button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+@media (max-width: 900px) {
+  .req-dual { grid-template-columns: 1fr; }
+  .req-dual-actions { flex-direction: row; justify-content: center; }
+  .req-dual-actions .button i { transform: rotate(90deg); }
+  .req-dual .source-map-panel-head { grid-template-columns: 1fr; }
 }
 
 .requirement-control-head {
@@ -1456,6 +1516,25 @@ body.practice-form-open section.panel {
   gap: 14px;
 }
 
+/* Practices - Statement Mapping: Unmapped | > < | Mapped. */
+.source-map-panels.has-move {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.source-map-move {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.source-map-move .button {
+  min-width: 42px;
+  justify-content: center;
+}
+.source-map-move .button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
 .source-map-panel {
   min-height: 430px;
   border: 1px solid #e2e8f0;
@@ -2300,6 +2379,9 @@ body.practice-form-open section.panel {
   .source-map-panels {
     grid-template-columns: 1fr;
   }
+  .source-map-panels.has-move { grid-template-columns: 1fr; }
+  .source-map-move { flex-direction: row; justify-content: center; }
+  .source-map-move .button i { transform: rotate(90deg); }
 
   .obligation-qualifier-grid {
     grid-template-columns: 1fr;

@@ -253,6 +253,35 @@
             </div>
             <div id="omfStatementTree" class="requirement-control-tree"></div>
         </div>
+
+        @* 088: Practice Mapping, on the same page as the statements it depends
+           on.  Before this, attaching an obligation to practices meant saving
+           here and then finding the obligation again on Practices - Obligation
+           Mapping.
+
+           Deliberately inside the same <section> as the Source Statement map,
+           directly below it: the practices on offer are the ones under the
+           statements ticked above, so the two are one decision and reading
+           them as two cards would hide that.
+
+           The dual-list shell, like the statement one, is built by
+           obligation-master-form.js rather than here -- the picker is
+           meaningless without the data and the move handlers, so it ships with
+           the script that owns them. *@
+        <div class="requirement-control-map omf-practice-map">
+            <div class="requirement-control-head">
+                <div>
+                    <strong>Practice Mapping</strong>
+                    <small id="omfPracticeCount">0 selected</small>
+                </div>
+                <input type="search" id="omfPracticeSearch"
+                       placeholder="Search practices by code or name..." />
+            </div>
+            <div class="control-source-note" id="omfPracticeNote">
+                Practices mapped to the Framework Statements selected above.
+            </div>
+            <div id="omfPracticeTree" class="requirement-control-tree"></div>
+        </div>
     </section>
 
     @* A "Linked Evidence Specs" section (M:M reuse of evidence specs across

@@ -138,7 +138,26 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
     private static readonly HashSet<string> ObligationStatementMapEntities = new(StringComparer.OrdinalIgnoreCase)
     {
         "obligation-statement-mappings",
-        "obligation-statement-releases"
+        "obligation-statement-releases",
+        // 087 -- the Source Statement view page's bottom panel: the Practices
+        // mapped to one statement, each with the Obligations assigned to it
+        // for THAT statement.  Reads obligation_requirement_release_map (the
+        // mapping matrix), not obligation_framework_statement_map, so it
+        // agrees with the Practice rows it is displayed under.
+        //
+        // Also read-only, and for the same reason as the two above: the write
+        // belongs to the Practice and Obligation Mapping screens, not here.
+        "statement-practice-obligations",
+        // 088 -- the Obligation Master's Practice Mapping picker: every active
+        // (Statement -> Practice) pair, so the form can offer the practices
+        // under whatever statements are ticked without a round trip per click.
+        //
+        // Read-only like the rest of this set. The WRITE for that picker
+        // travels inside the obligation master payload as $.practiceMappings
+        // and is applied by cm_manage_repository's 'obligations' branch, which
+        // is what keeps the practice mapping inside the master's
+        // maker-checker bundle instead of escaping it.
+        "statement-practice-options"
     };
 
     public async Task<RepositoryResult> QueryAsync(RepositoryQuery request, CancellationToken cancellationToken)
@@ -276,7 +295,7 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
             } while (await reader.NextResultAsync(cancellationToken));
             return new(true, "Success", tables);
         }
-        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 50008 or 50009 or 50010 or 50011 or 50012 or 50013 or 50014 or 50015 or 50016 or 50017 or 50018 or 50020 or 50021 or 50022 or 50023 or 50024 or 50025 or 50026 or 50027 or 50028 or 50029 or 50030 or 50031 or 50032 or 50033 or 50034 or 50035 or 50036 or 50037 or 50038 or 50039 or 50043 or 50044 or 50045 or 50046 or 50047 or 50048 or 50070 or 50071 or 50072 or 50073 or 50074 or 50075 or 50076 or 50077 or 50078 or 50079 or 50080 or 50081 or 50082 or 50083 or 50084 or 50085 or 50086 or 50087 or 50088 or 50089 or 50090 or 50091 or 50092 or 50093 or 50094 or 50095 or 50096 or 50097 or 50098 or 50099 or 50100 or 50101 or 50102 or 50103 or 50104 or 50105 or 50106 or 50107 or 50108 or 50109 or 50110 or 50130 or 50132 or 50133 or 51410 or 51411 or 51412 or 51413 or 51414 or 51415 or 51416 or 51417 or 2601 or 2627)
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 50008 or 50009 or 50010 or 50011 or 50012 or 50013 or 50014 or 50015 or 50016 or 50017 or 50018 or 50020 or 50021 or 50022 or 50023 or 50024 or 50025 or 50026 or 50027 or 50028 or 50029 or 50030 or 50031 or 50032 or 50033 or 50034 or 50035 or 50036 or 50037 or 50038 or 50039 or 50043 or 50044 or 50045 or 50046 or 50047 or 50048 or 50070 or 50071 or 50072 or 50073 or 50074 or 50075 or 50076 or 50077 or 50078 or 50079 or 50080 or 50081 or 50082 or 50083 or 50084 or 50085 or 50086 or 50087 or 50088 or 50089 or 50090 or 50091 or 50092 or 50093 or 50094 or 50095 or 50096 or 50097 or 50098 or 50099 or 50100 or 50101 or 50102 or 50103 or 50104 or 50105 or 50106 or 50107 or 50108 or 50109 or 50110 or 50130 or 50132 or 50133 or 50134 or 51410 or 51411 or 51412 or 51413 or 51414 or 51415 or 51416 or 51417 or 52837 or 52845 or 52846 or 52847 or 2601 or 2627)
         {
             logger.LogWarning(ex, "Rejected invalid repository data for {EntityType} {Action}", entityType, action);
             return new(false, ex.Number switch
@@ -372,6 +391,8 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
                 // the generic 2627 text did, and it is why this pair exists.
                 50132 => "A top-level Source Structure node with this reference already exists in this Release.",
                 50133 => "A Source Structure node with this reference already exists under the selected parent node.",
+                // 085.  Parent Node edit: a node cannot become its own ancestor.
+                50134 => "A Source Structure node cannot be moved under itself or one of its own child nodes.",
                 // Subscription Requests (068 / PM 406).
                 51410 => "Subscription requests can only be approved or rejected.",
                 51411 => "Decision must be Approve or Reject.",
@@ -381,6 +402,11 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
                 51415 => "The requesting organization is no longer active.",
                 51416 => "This release is no longer available for subscription in the Repository.",
                 51417 => "The organization subscription could not be activated.",
+                // 086.  Event-driven obligations moved from Assurance to Event Response.
+                52837 => "An Assurance obligation is scheduled only. For an obligation raised by an event (onboarding, offboarding, commissioning, decommissioning), use the Event Response type.",
+                52845 => "Choose who the Event Response applies to (People or Asset) and the event that raises it.",
+                52846 => "The selected event is no longer active. Choose another event.",
+                52847 => "Due Within must be between 0 and 3650 days.",
                 _ => "A record with the same unique value already exists."
             });
         }

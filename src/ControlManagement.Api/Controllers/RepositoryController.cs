@@ -70,7 +70,17 @@ public sealed class RepositoryController(
         // Subscription Requests (068) - organizations' requests to subscribe
         // to a Repository release, raised from Practice Management's Add
         // Release > Subscribe from Repository.  Read + APPROVE / REJECT only.
-        "subscription-requests"
+        "subscription-requests",
+        // Source Statement view panel (087) - the Practices mapped to one
+        // statement and the Obligations assigned to each for it.  Read-only;
+        // permission-aliased to 'framework-statements' below, NOT to
+        // 'obligations' like the other two statement-map reads.
+        "statement-practice-obligations",
+        // Obligation Master Practice Mapping picker (088) - the active
+        // (Statement -> Practice) pairs the picker offers.  Read-only;
+        // aliased to 'obligations' below, because unlike 087 this one IS
+        // read from the Obligation Master, which already requires VIEW there.
+        "statement-practice-options"
     };
 
     // Obligation taxonomy entity types alias to the 'obligations' permission
@@ -88,7 +98,17 @@ public sealed class RepositoryController(
         // 'obligation-statement-releases' is read by Practices - Obligation
         // Mapping, which likewise already reads 'obligations' for its inline
         // preview -- so neither read widens what a user can see.
-        "obligation-statement-mappings", "obligation-statement-releases"
+        "obligation-statement-mappings", "obligation-statement-releases",
+        // 088: the Obligation Master's Practice Mapping picker. Aliased here
+        // because the page already requires VIEW on Obligations to open.
+        //
+        // It does return Practice codes and names, which a role holding
+        // Obligations VIEW without Practices VIEW could not see before. With
+        // the RolePermissions shipped in appsettings.json that is moot --
+        // CM_REVIEWER and CM_APPROVER both hold '*:VIEW'. It matters only if a
+        // narrower role is created later, and the picker is useless without
+        // practice names anyway, so the alternative is not showing it at all.
+        "statement-practice-options"
     };
 
     // Event-driven assurance runtime (035/036).  These do NOT alias to
@@ -257,9 +277,18 @@ public sealed class RepositoryController(
                     ? "obligations"
                     : request.EntityType.Equals("requirements-similar", StringComparison.OrdinalIgnoreCase)
                         ? "requirements"
-                        : ObligationTaxonomyPermissionAliases.Contains(request.EntityType)
-                            ? "obligations"
-                            : request.EntityType;
+                        // 087: the Source Statement view panel.  Gated on the
+                        // page it is read from, which already requires VIEW on
+                        // framework-statements to open.  Aliasing it to
+                        // 'obligations' like its two siblings in
+                        // cm_get_obligation_statement_map would 403 the panel
+                        // for a reviewer who can read Statements but not
+                        // Obligations, which is the opposite of the intent.
+                        : request.EntityType.Equals("statement-practice-obligations", StringComparison.OrdinalIgnoreCase)
+                            ? "framework-statements"
+                            : ObligationTaxonomyPermissionAliases.Contains(request.EntityType)
+                                ? "obligations"
+                                : request.EntityType;
             if (requiredAction is not null && !permissionPolicy.IsAllowed(principal.Roles, permissionArea, requiredAction))
                 return StatusCode(StatusCodes.Status403Forbidden,
                     crypto.EncryptResponse("FAIL", JsonSerializer.Serialize(new RepositoryResult(false, "You do not have permission to access this area.")), token));

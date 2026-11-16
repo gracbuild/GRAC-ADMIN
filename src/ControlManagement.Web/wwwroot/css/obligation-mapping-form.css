@@ -685,3 +685,199 @@
     border-bottom-color: #2465ca;
     outline: 0;
 }
+
+/* ---------- Statement blocks: Reference / Title, then Available | > >> < << | Mapped ---------- */
+.om-stmt-blocks {
+    display: grid;
+    gap: 14px;
+}
+.om-stmt-empty {
+    padding: 22px 14px;
+    border: 1px dashed #d5deeb;
+    border-radius: 10px;
+    color: #6b7a92;
+    text-align: center;
+    font-size: 12.5px;
+}
+.om-stmt-block {
+    border: 1px solid #e3e9f3;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+.om-stmt-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 18px;
+    padding: 10px 14px;
+    background: #0A163A;
+    color: #fff;
+}
+.om-stmt-label { min-width: 0; }
+.om-stmt-label span {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    color: #b9c6e4;
+}
+.om-stmt-label strong {
+    display: block;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+.om-dual {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 14px;
+}
+.om-dual-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #f8fafc;
+    overflow: hidden;
+}
+.om-dual-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 200px);
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e4eaf2;
+    background: #fff;
+}
+.om-dual-head strong { display: block; font-size: 12.5px; color: #172033; }
+.om-dual-head small { display: block; font-size: 11px; color: #667085; }
+.om-dual-head input {
+    width: 100%;
+    padding: 6px 9px;
+    border: 1px solid #d5dce7;
+    border-radius: 6px;
+    font-size: 12px;
+}
+.om-ob-list {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-height: 150px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 6px;
+}
+.om-ob-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 30px;
+    align-items: center;
+    gap: 6px;
+    border-radius: 6px;
+    background: #fff;
+}
+.om-ob-row:hover { background: #f2f6fc; }
+.om-ob-pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 8px;
+    cursor: pointer;
+    font-size: 12.5px;
+    color: #344054;
+}
+.om-ob-pick input { margin: 0; flex: none; }
+.om-ob-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.om-ob-view {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #2465ca;
+    cursor: pointer;
+}
+.om-ob-view:hover { background: #e8f0fd; }
+.om-ob-empty {
+    margin: 0;
+    padding: 10px 8px;
+    color: #98a2b3;
+    font-size: 12px;
+}
+.om-dual-actions {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+}
+.om-dual-actions .om-move {
+    min-width: 42px;
+    justify-content: center;
+}
+.om-dual-actions .om-move:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+/* Obligation view popup (eye icon). */
+.om-ob-dialog {
+    width: min(860px, calc(100vw - 32px));
+    max-height: calc(100vh - 64px);
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 24px 60px #0b153340;
+}
+.om-ob-dialog::backdrop { background: #0b153366; }
+.om-ob-dialog-head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #0A163A;
+    color: #fff;
+}
+.om-ob-dialog-head h2 { margin: 0; font-size: 15px; }
+.om-ob-dialog-close {
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+}
+.om-ob-dialog-body {
+    display: grid;
+    gap: 12px;
+    padding: 14px 16px 18px;
+}
+.om-ob-dialog-section h3 {
+    margin: 0 0 4px;
+    font-size: 12px;
+    color: #40506b;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+}
+.om-ob-dialog-section p {
+    margin: 0;
+    font-size: 13px;
+    color: #263450;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 900px) {
+    .om-stmt-head { grid-template-columns: minmax(0, 1fr); }
+    .om-dual { grid-template-columns: minmax(0, 1fr); }
+    .om-dual-actions { flex-direction: row; justify-content: center; }
+    .om-dual-actions .om-move i { transform: rotate(90deg); }
+    .om-dual-head { grid-template-columns: minmax(0, 1fr); }
+}

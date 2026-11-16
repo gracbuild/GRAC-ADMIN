@@ -24,10 +24,27 @@
         <div class="statement-card-heading">
             <div>
                 <h2>Statement Context</h2>
-                <p>Release and hierarchy placement for this source statement.</p>
+                <p>Authority, artifact, release and hierarchy placement for this source statement.</p>
             </div>
         </div>
-        <input id="field-releaseId" name="releaseId" type="hidden" />
+        @* Authority -> Artifact -> Release cascade.  Each list only offers the
+           children of the one above it, and the Source Structure tree and the
+           classifications below load for the chosen Release only.  Filled by
+           statement-form.js. *@
+        <div class="statement-form-grid release-grid">
+            <div class="form-field">
+                <span class="form-field-label">Authority <span class="required">*</span></span>
+                <select id="field-authorityId" name="authorityId" required></select>
+            </div>
+            <div class="form-field">
+                <span class="form-field-label">Artifact <span class="required">*</span></span>
+                <select id="field-artifactId" name="artifactId" required></select>
+            </div>
+            <div class="form-field">
+                <span class="form-field-label">Release <span class="required">*</span></span>
+                <select id="field-releaseId" name="releaseId" required></select>
+            </div>
+        </div>
         <div class="statement-form-grid context-grid">
             <div class="form-field source-node-field">
                 <span class="form-field-label">Source Structure Node <span class="required">*</span></span>
@@ -96,6 +113,30 @@
         </div>
     </section>
 </form>
+
+@* 087: what is actually hanging off this statement.
+   View mode only -- on Add there is no statement yet, and on Edit the panel
+   would sit next to fields the user is changing and read as part of the form
+   rather than as a consequence of it.
+
+   Outside the <form> on purpose: nothing here is submitted. The panel is
+   populated by statement-form.js from 'statement-practice-obligations'. *@
+@if (readonlyMode)
+{
+    <section class="statement-card statement-coverage" id="statementCoverage" hidden>
+        <div class="statement-card-heading">
+            <div>
+                <h2>Mapped Practices &amp; Obligations</h2>
+                <p>
+                    Practices mapped to this statement, each with the obligations
+                    assigned to it for this statement.
+                </p>
+            </div>
+            <span class="statement-coverage-summary" id="statementCoverageSummary"></span>
+        </div>
+        <div id="statementCoverageBody"></div>
+    </section>
+}
 
 <div class="om-action-bar">
     <div class="om-action-bar-inner">

@@ -14,7 +14,9 @@
   const message = document.querySelector("#statementMessage");
   const saveButton = document.querySelector("#statementSave");
   const backButton = document.querySelector("#statementBack");
-  const releaseInput = document.querySelector("#field-releaseId");
+  const releaseInput = document.querySelector("#field-releaseId");     // <select>
+  const authoritySelect = document.querySelector("#field-authorityId");
+  const artifactSelect = document.querySelector("#field-artifactId");
   const classificationCombo = document.querySelector("#field-classificationId");
   const classificationField = classificationCombo?.closest(".form-field");
   const releaseContextText = document.querySelector("#releaseContextText");
@@ -24,6 +26,8 @@
 
   const state = {
     record: {},
+    authorities: [],
+    artifacts: [],
     releases: [],
     nodes: [],
     selectedNodeId: cfg.nodeId ? String(cfg.nodeId) : "",
@@ -88,7 +92,7 @@
       return;
     }
     if (!id) {
-      releaseContextText.textContent = "Select a source node to load classifications.";
+      releaseContextText.textContent = "Select a Release to load classifications.";
       return;
     }
     let release = state.releases.find(row => String(row.Id) === id);
@@ -98,6 +102,77 @@
       release = rows[0];
     }
     releaseContextText.textContent = release ? `Release: ${releaseLabel(release)}` : `Release #${id}`;
+  }
+
+  // ---- Authority -> Artifact -> Release cascade -------------------------
+  //
+  // Each list offers only the children of the one above it; the Source
+  // Structure tree and the classifications load for the chosen Release only.
+  // Everything is read once (status "" so a saved record on a retired
+  // release still resolves) and filtered here; inactive / retired entries
+  // are offered only when they are the current value.
+  const sameId = (a, b) => String(a ?? "") !== "" && String(a ?? "") === String(b ?? "");
+  const isActiveRow = row => !["inactive", "retired"].includes(String(row?.Status || "").toLowerCase());
+  const codeNameLabel = (row, fallback) => [row.Code, row.Name].filter(Boolean).join(" - ") || row.Name || `${fallback} #${row.Id}`;
+
+  async function loadReleaseChain() {
+    const [authorities, artifacts, releases] = await Promise.all([
+      fetchRows("authorities", { status: "" }),
+      fetchRows("artifacts", { status: "" }),
+      fetchRows("releases", { status: "" })
+    ]);
+    state.authorities = authorities;
+    state.artifacts = artifacts;
+    state.releases = releases;
+  }
+
+  function fillSelect(select, rows, selected, placeholder, emptyText, labelOf) {
+    if (!select) return;
+    const offered = rows.filter(row => isActiveRow(row) || sameId(row.Id, selected));
+    select.innerHTML = offered.length
+      ? option(placeholder, "") + offered.map(row => option(labelOf(row), row.Id, sameId(row.Id, selected))).join("")
+      : option(emptyText, "");
+    select.disabled = readonly || state.lockedChain || !offered.length;
+  }
+
+  function fillAuthorities(selected = "") {
+    fillSelect(authoritySelect, state.authorities, selected, "Select Authority", "No authorities configured",
+      row => codeNameLabel(row, "Authority"));
+  }
+  function fillArtifacts(authorityId = "", selected = "") {
+    const rows = authorityId ? state.artifacts.filter(row => sameId(row.AuthorityId, authorityId)) : [];
+    fillSelect(artifactSelect, rows, selected, "Select Artifact",
+      authorityId ? "No artifacts under this authority" : "Select an Authority first", row => codeNameLabel(row, "Artifact"));
+  }
+  function fillReleases(artifactId = "", selected = "") {
+    const rows = artifactId ? state.releases.filter(row => sameId(row.ArtifactId, artifactId)) : [];
+    fillSelect(releaseInput, rows, selected, "Select Release",
+      artifactId ? "No releases under this artifact" : "Select an Artifact first",
+      row => row.Version || row.Release || releaseLabel(row));
+  }
+
+  // Positions all three lists on a saved / passed-in release.
+  function selectReleaseChain(releaseId) {
+    const release = state.releases.find(row => sameId(row.Id, releaseId));
+    const artifactId = release?.ArtifactId || "";
+    const artifact = state.artifacts.find(row => sameId(row.Id, artifactId));
+    const authorityId = release?.AuthorityId || artifact?.AuthorityId || "";
+    fillAuthorities(authorityId);
+    fillArtifacts(authorityId, artifactId);
+    fillReleases(artifactId, release ? release.Id : "");
+  }
+
+  // A different release means a different source structure and a different
+  // set of classifications, so the node pick and the ticks are dropped.
+  async function releaseSelectionChanged() {
+    clearMessage();
+    if (state.autoStatementReference) {
+      const reference = document.querySelector("#field-statementReference");
+      if (reference && reference.value.trim() === state.autoStatementReference) reference.value = "";
+      state.autoStatementReference = "";
+    }
+    await loadSourceTree("");
+    await loadClassifications("");
   }
 
   // ---- Statement Classification checkbox combo (079) -------------------
@@ -114,7 +189,23 @@
   // None box next to real ones reads as a contradiction.
   const comboSummary = () => classificationCombo?.querySelector("[data-checkbox-combo-summary]");
   const comboTrigger = () => classificationCombo?.querySelector(".checkbox-combo-trigger");
-  const comboBoxes = () => Array.from(classificationCombo?.querySelectorAll('input[type="checkbox"]') || []);
+  const comboBoxes = () => Array.from(classificationCombo?.querySelectorAll('input[type="checkbox"]:not([data-checkbox-combo-all])') || []);
+  const comboAllBox = () => classificationCombo?.querySelector("[data-checkbox-combo-all]");
+  // Select All acts on the options currently shown (search narrows it) and
+  // never on a disabled (read-only) option.
+  const comboVisibleBoxes = () => comboBoxes().filter(box => !box.disabled && !box.closest(".checkbox-combo-option")?.hidden);
+
+  function syncComboAll() {
+    const allBox = comboAllBox();
+    if (!allBox) return;
+    const boxes = comboBoxes(), visible = comboVisibleBoxes();
+    const row = allBox.closest(".checkbox-combo-option");
+    if (row) row.hidden = !boxes.length;
+    allBox.disabled = !visible.length;
+    const checked = visible.filter(box => box.checked).length;
+    allBox.checked = visible.length > 0 && checked === visible.length;
+    allBox.indeterminate = checked > 0 && checked < visible.length;
+  }
 
   function selectedIdSet(selected) {
     if (Array.isArray(selected)) return new Set(selected.map(String).filter(Boolean));
@@ -129,6 +220,7 @@
     summary.textContent = labels.length > 3
       ? `${labels.slice(0, 3).join(", ")} +${labels.length - 3} more`
       : labels.join(", ") || "Select...";
+    syncComboAll();
   }
 
   function closeCombo() {
@@ -149,21 +241,35 @@
 
   function bindCombo() {
     if (!classificationCombo) return;
+    // Select All row, added here (not in the view) so it ships with the JS.
+    // It sits outside the options host so setComboOptions keeps it, and
+    // data-checkbox-combo-all keeps it out of the saved values.
+    const optionsHost = classificationCombo.querySelector("[data-checkbox-combo-options]");
+    if (optionsHost && !comboAllBox()) {
+      classificationCombo.classList.add("checkbox-combo-has-all");
+      optionsHost.insertAdjacentHTML("beforebegin",
+        '<label class="checkbox-combo-option checkbox-combo-all" hidden><input type="checkbox" data-checkbox-combo-all> <span>Select All</span></label>');
+      syncComboAll();
+    }
     classificationCombo.addEventListener("click", event => {
       if (event.target.closest(".checkbox-combo-trigger")) {
         const open = classificationCombo.classList.toggle("open");
         comboTrigger()?.setAttribute("aria-expanded", String(open));
         return;
       }
-      if (event.target.closest('input[type="checkbox"]')) updateComboSummary();
+      const box = event.target.closest('input[type="checkbox"]');
+      if (!box) return;
+      if (box.matches("[data-checkbox-combo-all]")) comboVisibleBoxes().forEach(option => { option.checked = box.checked; });
+      updateComboSummary();
     });
     classificationCombo.addEventListener("input", event => {
       const search = event.target.closest(".checkbox-combo-search");
       if (!search) return;
       const term = search.value.trim().toLowerCase();
-      classificationCombo.querySelectorAll(".checkbox-combo-option").forEach(opt => {
+      classificationCombo.querySelectorAll(".checkbox-combo-option:not(.checkbox-combo-all)").forEach(opt => {
         opt.hidden = term && !opt.textContent.toLowerCase().includes(term);
       });
+      syncComboAll();
     });
     document.addEventListener("mousedown", event => {
       if (!classificationCombo.contains(event.target)) closeCombo();
@@ -241,7 +347,9 @@
 
   function renderSourceTree() {
     if (!state.nodes.length) {
-      sourceTree.innerHTML = `<div class="source-tree-empty">No source structure configured.</div>`;
+      sourceTree.innerHTML = releaseInput.value
+        ? `<div class="source-tree-empty">No source structure configured for this release.</div>`
+        : `<div class="source-tree-empty">Select Authority, Artifact and Release to load the source structure.</div>`;
       sourceInput.value = "";
       return;
     }
@@ -271,7 +379,8 @@
   async function loadSourceTree(selectedId = "") {
     const releaseId = releaseInput.value;
     state.selectedNodeId = selectedId ? String(selectedId) : "";
-    state.nodes = await fetchRows("source-structure", releaseId ? { releaseId, status: "Active" } : { status: "Active" });
+    // Only the chosen release's structure; nothing until a release is picked.
+    state.nodes = releaseId ? await fetchRows("source-structure", { releaseId, status: "Active" }) : [];
     if (state.selectedNodeId && !state.nodes.some(row => String(row.Id) === state.selectedNodeId)) state.selectedNodeId = "";
     const nodeReleaseId = sourceNodeReleaseId(selectedSourceNode());
     if (nodeReleaseId) releaseInput.value = nodeReleaseId;
@@ -346,6 +455,196 @@
     }
   }
 
+
+  // ---------------------------------------------------------------
+  // 087: Mapped Practices & Obligations panel (view mode only)
+  //
+  // Reads 'statement-practice-obligations' -- one row per Practice mapped to
+  // this statement, each carrying ObligationsJson: the obligations assigned
+  // to that Practice FOR THIS STATEMENT, from the Practices - Obligation
+  // Mapping matrix. Not the Obligation Master's own Source Statement
+  // declaration, which can name statements no Practice was mapped for.
+  //
+  // Never blocks the form. The statement itself has already rendered by the
+  // time this runs; a failure here shows inside the panel and leaves
+  // everything above it alone.
+  // ---------------------------------------------------------------
+
+  // Typed-detail labels and field order, mirroring TYPE_SCHEMA in
+  // obligation-master-form.js. The form owns the contract; this is the view
+  // side of it, so a field added there should be added here too -- otherwise
+  // the editor asks for something the view never shows.
+  //
+  // Only `name` and `label` are copied. Everything else in TYPE_SCHEMA
+  // (required, hint, showWhen, hidden) is about EDITING and means nothing
+  // here: this panel shows whatever is stored, so a field the form has since
+  // hidden still appears when it holds a legacy value. That is deliberate --
+  // a reviewer needs to see what the record actually says.
+  //
+  // The keys match the Detail members the procedure emits. Reference fields
+  // arrive resolved, so executionFrequencyId is read as executionFrequency.
+  const OBLIGATION_DETAIL_FIELDS = {
+    State: [
+      ["attribute", "Attribute"], ["operator", "Operator"], ["value", "Value"],
+      ["unit", "Unit"], ["tolerance", "Tolerance"]
+    ],
+    Execution: [
+      ["action", "Action"], ["executionFrequency", "Execution Frequency"],
+      ["dueWithin", "Due Within"], ["triggerCondition", "Trigger Condition"],
+      ["responsibleParty", "Responsible Party"]
+    ],
+    Assurance: [
+      ["verificationMethod", "Verification Method"], ["assuranceFrequency", "Assurance Frequency"],
+      ["scope", "Scope"], ["assuranceParty", "Assurance Party"]
+    ],
+    EventResponse: [
+      ["eventDomain", "Applies To"], ["eventType", "Event"],
+      ["responseAction", "Response Action"], ["slaDays", "Due Within (days)"],
+      ["triggerEvent", "Trigger Event"], ["escalationPath", "Escalation Path"]
+    ],
+    Constraint: [
+      ["prohibitedCondition", "Prohibited Condition"], ["scope", "Scope"],
+      ["exceptionPolicy", "Exception Policy"]
+    ],
+    Retention: [
+      ["retainedObject", "Retained Object"],
+      ["minRetentionValue", "Min Retention Value"], ["minRetentionUnit", "Min Retention Unit"],
+      ["maxRetentionValue", "Max Retention Value"], ["maxRetentionUnit", "Max Retention Unit"],
+      ["disposalPolicy", "Disposal Policy"]
+    ]
+  };
+
+  // Long values read as prose, short ones as chips. Splitting on length keeps
+  // an Action paragraph out of a pill and an operator out of its own block.
+  const DETAIL_PROSE_MIN = 60;
+
+  function parseJsonArray(value) {
+    if (Array.isArray(value)) return value;
+    if (!value) return [];
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  }
+
+  // The read returns PascalCase; tolerate camelCase so the panel survives a
+  // serializer change, the way every other reader in this file does.
+  function pick(row, ...names) {
+    for (const name of names) {
+      const value = row?.[name] ?? row?.[name[0].toLowerCase() + name.slice(1)];
+      if (value !== undefined && value !== null && String(value).trim() !== "") return String(value).trim();
+    }
+    return "";
+  }
+
+  function chip(label, value) {
+    return `<span class="sc-chip"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</span>`;
+  }
+
+  function labelledBlock(label, value) {
+    return `<div class="sc-block"><h4>${escapeHtml(label)}</h4><p>${escapeHtml(value)}</p></div>`;
+  }
+
+  function renderObligationDetail(typeCode, detail) {
+    const fields = OBLIGATION_DETAIL_FIELDS[typeCode] || [];
+    if (!detail || !fields.length) return "";
+    const present = fields
+      .map(([key, label]) => [label, String(detail[key] ?? "").trim()])
+      .filter(([, value]) => value !== "");
+    if (!present.length) {
+      return `<p class="sc-none">No ${escapeHtml(typeCode)} detail has been captured for this obligation.</p>`;
+    }
+    const chips = present.filter(([, v]) => v.length < DETAIL_PROSE_MIN);
+    const prose = present.filter(([, v]) => v.length >= DETAIL_PROSE_MIN);
+    return (chips.length ? `<div class="sc-chip-row">${chips.map(([l, v]) => chip(l, v)).join("")}</div>` : "")
+      + prose.map(([l, v]) => labelledBlock(l, v)).join("");
+  }
+
+  function renderObligation(ob) {
+    const name = pick(ob, "ObligationName");
+    const typeName = pick(ob, "ObligationType");
+    const typeCode = pick(ob, "ObligationTypeCode");
+    const description = pick(ob, "ObligationDescription");
+    const release = pick(ob, "Release");
+    const status = pick(ob, "Status");
+
+    // Type and Release are always shown: the same obligation can be mapped
+    // under several releases of one framework, and without them two rows
+    // would be indistinguishable. Status only when it is not the Active
+    // default, so the common case stays quiet.
+    const facts = [
+      typeName && ["Obligation Type", typeName],
+      release && ["Release", release],
+      status && status !== "Active" && ["Status", status]
+    ].filter(Boolean);
+
+    return `<li class="sc-obligation">
+        <div class="sc-obligation-head">
+          <h4>${escapeHtml(name)}</h4>
+          ${typeName ? `<span class="sc-type">${escapeHtml(typeName)}</span>` : ""}
+        </div>
+        ${facts.length ? `<div class="sc-chip-row">${facts.map(([l, v]) => chip(l, v)).join("")}</div>` : ""}
+        ${description ? labelledBlock("Obligation Description", description) : ""}
+        ${renderObligationDetail(typeCode, ob.Detail || ob.detail)}
+      </li>`;
+  }
+
+  function renderPractice(row) {
+    const code = pick(row, "PracticeCode");
+    const name = pick(row, "PracticeName");
+    const description = pick(row, "PracticeDescription");
+    const objective = pick(row, "PracticeObjective");
+    const status = pick(row, "PracticeStatus");
+    const obligations = parseJsonArray(row.ObligationsJson ?? row.obligationsJson);
+
+    return `<article class="sc-practice">
+        <div class="sc-practice-head">
+          <span class="sc-code">${escapeHtml(code)}</span>
+          <h3>${escapeHtml(name)}</h3>
+          <span class="sc-count">${obligations.length} obligation${obligations.length === 1 ? "" : "s"}</span>
+          ${status && status !== "Active" ? `<span class="sc-chip">${escapeHtml(status)}</span>` : ""}
+        </div>
+        ${description ? labelledBlock("Practice Description", description) : ""}
+        ${objective ? labelledBlock("Practice Objective", objective) : ""}
+        ${obligations.length
+          ? `<ul class="sc-obligations">${obligations.map(renderObligation).join("")}</ul>`
+          : `<p class="sc-none">No obligations are mapped to this practice for this statement.</p>`}
+      </article>`;
+  }
+
+  function renderCoverage(rows) {
+    const body = document.querySelector("#statementCoverageBody");
+    const summary = document.querySelector("#statementCoverageSummary");
+    if (!body) return;
+
+    if (!rows.length) {
+      if (summary) summary.textContent = "";
+      body.innerHTML = `<p class="sc-empty">No practices are mapped to this statement yet.</p>`;
+      return;
+    }
+
+    const obligationTotal = rows.reduce(
+      (total, row) => total + parseJsonArray(row.ObligationsJson ?? row.obligationsJson).length, 0);
+    if (summary) {
+      summary.textContent = `${rows.length} practice${rows.length === 1 ? "" : "s"}`
+        + ` / ${obligationTotal} obligation${obligationTotal === 1 ? "" : "s"}`;
+    }
+    body.innerHTML = rows.map(renderPractice).join("");
+  }
+
+  async function loadCoverage() {
+    const card = document.querySelector("#statementCoverage");
+    if (!card || !readonly || !cfg.id) return;
+    card.hidden = false;
+    const body = document.querySelector("#statementCoverageBody");
+    body.innerHTML = `<p class="sc-empty">Loading...</p>`;
+    try {
+      renderCoverage(await fetchRows("statement-practice-obligations", { frameworkStatementId: cfg.id }) || []);
+    } catch (error) {
+      body.innerHTML = `<p class="sc-empty">${escapeHtml(error.message || "Unable to load mapped practices and obligations.")}</p>`;
+    }
+  }
+
   async function init() {
     try {
       clearMessage();
@@ -359,7 +658,12 @@
       const selectedClassificationId =
         valueOf(record, "classificationIds") || valueOf(record, "classificationId") || "";
 
-      releaseInput.value = String(selectedReleaseId || "");
+      // Locked when the release is fixed by context: an existing record
+      // (edit / view keep the release they were saved under, as before) or
+      // an Add opened from a specific source structure node.
+      state.lockedChain = Boolean(cfg.id) || state.lockedRelease;
+      await loadReleaseChain();
+      selectReleaseChain(selectedReleaseId);
       await loadSourceTree(selectedNodeId);
       // Bound before the first fill: setComboOptions replaces the options
       // markup, and these listeners sit on the combo itself, not on the
@@ -384,6 +688,10 @@
       if (mode === "edit") title.textContent = "Edit Source Statement";
       if (mode === "view") title.textContent = "View Source Statement";
       setReadonlyFields();
+      // Not awaited: the statement is already on screen and the panel fills
+      // in behind it. Awaiting would hold the whole form on one extra round
+      // trip for a section the user has to scroll to reach.
+      loadCoverage();
     } catch (error) {
       showMessage(error.message);
     }
@@ -409,6 +717,19 @@
     ensureReleaseLabel()
       .then(() => releaseChanged ? loadClassifications("") : null)
       .catch(error => showMessage(error.message));
+  });
+
+  authoritySelect?.addEventListener("change", () => {
+    fillArtifacts(authoritySelect.value, "");
+    fillReleases("", "");
+    releaseSelectionChanged().catch(error => showMessage(error.message));
+  });
+  artifactSelect?.addEventListener("change", () => {
+    fillReleases(artifactSelect.value, "");
+    releaseSelectionChanged().catch(error => showMessage(error.message));
+  });
+  releaseInput.addEventListener("change", () => {
+    releaseSelectionChanged().catch(error => showMessage(error.message));
   });
 
   document.querySelector("#field-statementReference").addEventListener("input", event => {

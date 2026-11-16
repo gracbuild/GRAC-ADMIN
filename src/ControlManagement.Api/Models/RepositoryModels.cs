@@ -100,10 +100,19 @@ public sealed class ObligationAssuranceSpec
     public string Status { get; set; } = "";
 }
 
+// Migration 086: an Event Response names the event that raises it
+// (EventTypeId, a leaf of event_type_master under People / Asset) and its
+// deadline in days (SlaDays).  TriggerEvent is optional and no longer asked
+// for; SlaValue / SlaUnit are retired (converted to SlaDays).
 public sealed class ObligationEventResponse
 {
     public long Id { get; set; }
     public long ObligationId { get; set; }
+    public long? EventTypeId { get; set; }
+    public string EventName { get; set; } = "";
+    public long? EventDomainId { get; set; }
+    public string EventDomainName { get; set; } = "";
+    public int? SlaDays { get; set; }
     public string TriggerEvent { get; set; } = "";
     public string ResponseAction { get; set; } = "";
     public int? SlaValue { get; set; }

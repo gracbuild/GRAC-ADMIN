@@ -138,10 +138,11 @@
     function renderItems() {
         if (items.length === 0) {
             // Worth distinguishing from a load error: an occurrence with no
-            // items means no assurance is configured for that event yet.
+            // items means no Event Response is configured for that event yet
+            // (since migration 086 that is what an event raises).
             itemsHost.innerHTML = `<div class="ecl-empty">
-                No assurance is currently configured for this event. Classify an Assurance
-                obligation as event driven and point it at this event to populate future checklists.
+                No Event Response obligation is currently configured for this event. Create an
+                Event Response obligation for this event to populate future checklists.
             </div>`;
             return;
         }

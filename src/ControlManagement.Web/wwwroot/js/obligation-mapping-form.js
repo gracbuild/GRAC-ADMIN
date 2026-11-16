@@ -8,10 +8,9 @@
     3. We call obligation-mapping-matrix to get every Statement / Release row
        reachable from that Requirement plus every currently-active obligation
        mapped for that (req, rel, stmt) cell (aggregated as a CSV of IDs).
-    4. Each row gets a chip-based multi-picker so ONE or MANY obligations may
-       be attached to the same Statement / Release cell.  Chips can be removed
-       with the "x" button; new obligations are added from the "+ Add
-       Obligation" dropdown that filters out already-picked options.
+    4. Each statement gets a block: Statement Reference (Authority / Artifact
+       / Release / Reference) and Title, then Available | > >> < << | Mapped
+       lists.  The eye icon opens the obligation's full details in a popup.
     5. Save posts to obligation-mapping-bulk; the SP de-activates removed
        rows and inserts new ones (compare on the (req, rel, stmt, obligation)
        tuple, so multiple obligations per cell are supported).  Cancel returns
@@ -48,30 +47,23 @@
     // shows every obligation rather than an empty list.
     let eligibilityUnavailable = false;
     let matrixRows = [];
-    // Live selection state per matrix row: rowIndex -> Array<string obligationId>.
-    // Populated on load from MappedObligationIdsCsv and mutated in place as the
-    // user adds / removes chips.  Serialized on Save.
+    // Live selection state per statement block: rowIndex -> Array<string
+    // obligationId> = the Mapped list.  Seeded from MappedObligationIdsCsv,
+    // changed by the > >> < << buttons, serialized on Save.
     let rowSelections = [];
-    // Obligation details cache (keyed by obligationId) - keeps the inline
-    // preview snappy so re-rendering after a re-selection doesn't re-fetch.
+    // Ticked rows per block and side, and each side's search text.
+    let rowPicks = [];
+    let rowSearch = [];
+    // Authority code by AuthorityId, for the Statement Reference label (the
+    // matrix read carries the authority name only).
+    let authorityCodeById = new Map();
+    // Obligation details cache (keyed by obligationId) for the view popup.
     const obligationCache = new Map();
-    // Preview expansion state - keyed by "rowIndex:obligationId" so re-renders
-    // keep each obligation card in whichever state the user left it.
-    const previewExpanded = new Set();
-    // Add-Obligation combo state.  A plain <select> made the user scroll a list
-    // that grows with every obligation in the library, so the picker is a
-    // trigger + search box + filtered option list instead.  Only one combo is
-    // open at a time; the query is per-combo and cleared when it closes.
-    let openComboRow = null;
-    let comboQuery = "";
-    // How many matches the list shows before it asks the user to keep typing.
-    // Deep enough to browse, shallow enough that the row never becomes a page.
-    const COMBO_MAX_OPTIONS = 50;
 
     init().catch(error => showError(error.message));
 
     async function init() {
-        await Promise.all([loadRequirements(), loadObligationLookup(), loadStatementEligibility()]);
+        await Promise.all([loadRequirements(), loadObligationLookup(), loadStatementEligibility(), loadAuthorityCodes()]);
         initPracticeCombo();
 
         let initialRequirementId = String(ctx.requirementId || "");
@@ -239,6 +231,17 @@
         });
     }
 
+    // Best effort: without codes the label falls back to the authority name.
+    async function loadAuthorityCodes() {
+        try {
+            const rows = await fetchRows("authorities", { status: "" });
+            authorityCodeById = new Map(rows.map(row => [String(row.Id ?? row.id ?? ""), String(row.Code ?? row.code ?? "").trim()])
+                .filter(([id, code]) => id && code));
+        } catch {
+            authorityCodeById = new Map();
+        }
+    }
+
     async function loadObligationLookup() {
         const result = await fetchJson(`${buildBaseUrl()}/lookups`);
         const rows = apiData(result);
@@ -347,21 +350,55 @@
             renderMatrixEmpty("Could not load the matrix. See the message above for details.");
             return;
         }
-        // Seed per-row selections from the CSV the SP now returns.  Fall back
-        // to the legacy single-id column for backward compat if the SP hasn't
-        // been redeployed yet.
+        // Seed per-row selections from the CSV the SP returns.  Fall back to
+        // the legacy single-id column if the SP hasn't been redeployed yet.
         rowSelections = matrixRows.map(row => {
             const csv = String(row.MappedObligationIdsCsv || row.mappedObligationIdsCsv || "").trim();
             if (csv) return csv.split(",").map(s => s.trim()).filter(Boolean);
             const legacy = String(row.MappedObligationId || row.mappedObligationId || "").trim();
             return legacy ? [legacy] : [];
         });
-        previewExpanded.clear();
+        rowPicks = matrixRows.map(() => ({ available: new Set(), mapped: new Set() }));
+        rowSearch = matrixRows.map(() => ({ available: "", mapped: "" }));
         renderMatrix();
     }
 
     function renderMatrixEmpty(text) {
-        matrixBody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(text)}</td></tr>`;
+        matrixBody.innerHTML = `<div class="om-stmt-empty">${escapeHtml(text)}</div>`;
+    }
+
+    /* ---------- statement blocks ----------
+       One block per Practice-linked source statement:
+         row 1  Statement Reference (Authority Code / Artifact Code / Release /
+                Statement Reference) and Statement Title
+         row 2  Available Obligations | > >> < << | Mapped Obligations
+       Moving between the lists only changes rowSelections; the single
+       Save Mappings button posts every block together, exactly as before. */
+
+    function statementReferenceLabel(row) {
+        const authorityCode = authorityCodeById.get(String(row.AuthorityId ?? row.authorityId ?? "")) || row.Authority || "";
+        return [authorityCode, row.ArtifactCode, row.Release || row.ReleaseLabel, row.StatementReference]
+            .map(part => String(part ?? "").trim()).filter(Boolean).join("/");
+    }
+
+    function obligationLabel(id) {
+        return obligationLabelById.get(String(id)) || `Obligation #${id}`;
+    }
+
+    // Available = eligible for this statement (056 / 074) and not mapped yet.
+    // Mapped keeps every saved id, even one no longer eligible, so nothing
+    // already mapped silently disappears from the screen.
+    function sideIds(index, side) {
+        const mapped = rowSelections[index] || [];
+        if (side === "mapped") return mapped.slice();
+        return obligationOptions
+            .filter(o => isObligationEligible(o.value, matrixRows[index]) && !mapped.includes(o.value))
+            .map(o => o.value);
+    }
+    function visibleIds(index, side) {
+        const query = String(rowSearch[index]?.[side] || "").trim().toLowerCase();
+        const ids = sideIds(index, side);
+        return query ? ids.filter(id => obligationLabel(id).toLowerCase().includes(query)) : ids;
     }
 
     function renderMatrix() {
@@ -369,324 +406,186 @@
             renderMatrixEmpty("No mapped Framework Statements found for this Requirement.");
             return;
         }
-        matrixBody.innerHTML = matrixRows.map((row, index) => renderRow(row, index)).join("");
-
-        // Delegated handlers for the Add Obligation combo, chip remove and
-        // preview expand toggles.  Bind once per matrixBody so re-renders
-        // don't accumulate listeners -- and so a row rebuilt by rerenderRow
-        // needs no rewiring.
-        if (!matrixBody.dataset.matrixBound) {
-            matrixBody.addEventListener("click", event => {
-                const comboToggle = event.target.closest("[data-combo-toggle]");
-                if (comboToggle) {
-                    event.preventDefault();
-                    const rowIndex = Number(comboToggle.dataset.comboToggle);
-                    if (openComboRow === rowIndex) closeCombo();
-                    else openCombo(rowIndex);
-                    return;
-                }
-                const pick = event.target.closest("[data-combo-pick]");
-                if (pick) {
-                    event.preventDefault();
-                    const [rowIndexStr, obligationId] = pick.dataset.comboPick.split("|");
-                    openComboRow = null;
-                    comboQuery = "";
-                    addObligationToRow(Number(rowIndexStr), obligationId);
-                    return;
-                }
-                const removeBtn = event.target.closest("[data-chip-remove]");
-                if (removeBtn) {
-                    event.preventDefault();
-                    const [rowIndexStr, obligationId] = removeBtn.dataset.chipRemove.split("|");
-                    removeObligationFromRow(Number(rowIndexStr), obligationId);
-                    return;
-                }
-                const toggle = event.target.closest("[data-preview-toggle]");
-                if (toggle) {
-                    event.preventDefault();
-                    const key = toggle.dataset.previewToggle;
-                    if (previewExpanded.has(key)) previewExpanded.delete(key);
-                    else previewExpanded.add(key);
-                    const [rowIndexStr, obligationId] = key.split("|");
-                    updateSinglePreview(Number(rowIndexStr), obligationId);
-                }
-            });
-
-            matrixBody.addEventListener("input", event => {
-                const search = event.target.closest("[data-combo-search]");
-                if (!search) return;
-                comboQuery = search.value;
-                refreshComboOptions(Number(search.dataset.comboSearch));
-            });
-
-            // Esc closes the open combo without touching the row's selection.
-            matrixBody.addEventListener("keydown", event => {
-                if (event.key !== "Escape" || openComboRow === null) return;
-                if (!event.target.closest("[data-combo]")) return;
-                event.preventDefault();
-                const rowIndex = openComboRow;
-                closeCombo();
-                matrixBody.querySelector(`[data-combo-toggle="${rowIndex}"]`)?.focus();
-            });
-
-            // A click anywhere else on the page closes the combo, the way a
-            // native <select> drops its list when focus moves away.
-            document.addEventListener("mousedown", event => {
-                if (openComboRow === null) return;
-                if (event.target.closest("[data-combo]")) return;
-                closeCombo();
-            });
-
-            matrixBody.dataset.matrixBound = "1";
-        }
-
-        // Populate preview cards for rows that boot with existing selections.
-        rowSelections.forEach((ids, rowIndex) => {
-            (ids || []).forEach(id => updateSinglePreview(rowIndex, id));
-        });
+        matrixBody.innerHTML = matrixRows.map((row, index) => renderBlock(row, index)).join("");
+        matrixRows.forEach((_, index) => renderLists(index));
+        bindMatrixEvents();
     }
 
-    function renderRow(row, index) {
-        const selectedIds = rowSelections[index] || [];
-        const artifact = [row.ArtifactCode, row.Artifact].filter(Boolean).join(" - ");
-
-        const chips = selectedIds.map(id => {
-            const label = obligationLabelById.get(id) || `#${id}`;
-            const removeBtn = readonly ? "" :
-                `<button type="button" class="om-chip-remove" data-chip-remove="${index}|${escapeHtml(id)}" aria-label="Remove ${escapeHtml(label)}">&times;</button>`;
-            return `<span class="om-chip" data-chip-obligation="${escapeHtml(id)}" title="${escapeHtml(label)}">
-                <span class="om-chip-label">${escapeHtml(label)}</span>
-                ${removeBtn}
-            </span>`;
-        }).join("");
-
-        const addPicker = readonly ? "" : renderAddCombo(index, selectedIds);
-
-        const emptyHint = (readonly && selectedIds.length === 0)
-            ? `<span class="om-chip-empty">No obligations mapped.</span>` : "";
-
-        const picker = `<div class="om-chip-picker" data-matrix-row="${index}">
-            <div class="om-chip-list" data-chip-list="${index}">${chips}${emptyHint}</div>
-            ${addPicker}
-        </div>
-        <div class="om-row-preview" data-row-preview="${index}" hidden></div>`;
-
-        return `<tr>
-            <td title="${escapeHtml(row.Authority || "")}">${escapeHtml(row.Authority || "")}</td>
-            <td title="${escapeHtml(artifact)}">${escapeHtml(artifact)}</td>
-            <td>${escapeHtml(row.Release || row.ReleaseLabel || "")}</td>
-            <td>${escapeHtml(row.StatementReference || "")}</td>
-            <td title="${escapeHtml(row.StatementTitle || "")}">${escapeHtml(row.StatementTitle || "")}</td>
-            <td class="col-obligation-cell">${picker}</td>
-        </tr>`;
-    }
-
-    /* ---------- searchable Add Obligation combo ----------
-       Rendered inline (not as an absolutely-positioned overlay) because
-       .om-table-wrap clips its children -- a floating menu would be cut off on
-       the lower rows.  Expanding in flow matches how the preview cards below
-       already behave. */
-    function renderAddCombo(index, selectedIds) {
-        const isOpen = openComboRow === index;
-        const label = selectedIds.length === 0 ? "-- Select Obligation --" : "+ Add Obligation";
-        return `<div class="om-obligation-combo${isOpen ? " is-open" : ""}" data-combo="${index}">
-            <button type="button" class="om-combo-trigger" data-combo-toggle="${index}"
-                    aria-expanded="${isOpen}" aria-haspopup="listbox">
-                <span class="om-combo-trigger-label">${escapeHtml(label)}</span>
-                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-            </button>
-            <div class="om-combo-panel" data-combo-panel="${index}"${isOpen ? "" : " hidden"}>
-                <input type="search" class="om-combo-search" data-combo-search="${index}"
-                       placeholder="Type to search obligations..." autocomplete="off"
-                       aria-label="Search obligations" value="${escapeHtml(comboQuery)}" />
-                <div class="om-combo-options" data-combo-options="${index}" role="listbox">
-                    ${renderComboOptions(index, selectedIds)}
+    function renderBlock(row, index) {
+        const panel = (side, title) => `
+            <div class="om-dual-panel" data-om-panel="${index}|${side}">
+                <div class="om-dual-head">
+                    <div><strong>${title}</strong><small data-om-count="${index}|${side}"></small></div>
+                    <input type="search" data-om-search="${index}|${side}" placeholder="Search..." autocomplete="off"
+                           aria-label="Search ${escapeHtml(title)}" value="${escapeHtml(rowSearch[index]?.[side] || "")}" />
                 </div>
+                <div class="om-ob-list" data-om-list="${index}|${side}"></div>
+            </div>`;
+        const button = (move, icon, title) =>
+            `<button type="button" class="button om-move" data-om-move="${index}|${move}" title="${title}" aria-label="${title}">${icon}</button>`;
+        const actions = readonly ? `<div class="om-dual-actions"></div>` : `<div class="om-dual-actions">
+                ${button("right", `<i class="fa-solid fa-angle-right"></i>`, "Map selected obligations")}
+                ${button("all-right", `<i class="fa-solid fa-angles-right"></i>`, "Map all available obligations")}
+                ${button("left", `<i class="fa-solid fa-angle-left"></i>`, "Remove selected obligations")}
+                ${button("all-left", `<i class="fa-solid fa-angles-left"></i>`, "Remove all mapped obligations")}
+            </div>`;
+        return `<section class="om-stmt-block" data-om-block="${index}">
+            <div class="om-stmt-head">
+                <div class="om-stmt-label"><span>Statement Reference</span><strong>${escapeHtml(statementReferenceLabel(row))}</strong></div>
+                <div class="om-stmt-label"><span>Statement Title</span><strong>${escapeHtml(row.StatementTitle || "-")}</strong></div>
             </div>
-        </div>`;
+            <div class="om-dual">
+                ${panel("available", "Available Obligations")}
+                ${actions}
+                ${panel("mapped", "Mapped Obligations")}
+            </div>
+        </section>`;
     }
 
-    // Options for one combo: the obligations eligible for THIS row's release
-    // (056), minus whatever is already chipped on the row, then narrowed by
-    // the query.  Matching is a plain case-insensitive substring on the label,
-    // which is "CODE - Name" -- so a code or any word of the name both find
-    // the record.
-    function renderComboOptions(index, selectedIds) {
-        const ids = selectedIds || rowSelections[index] || [];
-        const query = comboQuery.trim().toLowerCase();
-        const matrixRow = matrixRows[index];
-        const eligible = obligationOptions.filter(o => isObligationEligible(o.value, matrixRow));
-        const available = eligible.filter(o => !ids.includes(o.value));
-        const matches = query
-            ? available.filter(o => o.label.toLowerCase().includes(query))
-            : available;
-
-        // Three distinct empty states, because they call for three different
-        // actions.  Collapsing them into one "nothing to show" message sends a
-        // maker hunting through the obligation library for a record that is
-        // there but filtered out.
-        if (eligible.length === 0)
-            return `<p class="om-combo-empty">No obligation is mapped to this source statement. Map this statement to the obligation on the Obligation Master screen to list it here.</p>`;
-        if (available.length === 0)
-            return `<p class="om-combo-empty">Every obligation mapped to this statement is already selected on this row.</p>`;
-        if (matches.length === 0)
-            return `<p class="om-combo-empty">No obligation for this statement matches "${escapeHtml(comboQuery.trim())}".</p>`;
-
-        const shown = matches.slice(0, COMBO_MAX_OPTIONS);
-        const more = matches.length - shown.length;
-        return shown.map(o =>
-            `<button type="button" class="om-combo-option" role="option"
-                     data-combo-pick="${index}|${escapeHtml(o.value)}"
-                     title="${escapeHtml(o.label)}">${escapeHtml(o.label)}</button>`).join("")
-            + (more > 0
-                ? `<p class="om-combo-more">${more} more match${more === 1 ? "" : "es"} -- keep typing to narrow the list.</p>`
-                : "");
-    }
-
-    function openCombo(rowIndex) {
-        const previous = openComboRow;
-        openComboRow = rowIndex;
-        comboQuery = "";
-        if (previous !== null && previous !== rowIndex) rerenderRow(previous);
-        rerenderRow(rowIndex);
-        matrixBody.querySelector(`[data-combo-search="${rowIndex}"]`)?.focus();
-    }
-
-    function closeCombo() {
-        if (openComboRow === null) return;
-        const rowIndex = openComboRow;
-        openComboRow = null;
-        comboQuery = "";
-        rerenderRow(rowIndex);
-    }
-
-    // Re-paints just the option list while the user types, so the search box
-    // keeps focus and the caret does not jump.
-    function refreshComboOptions(rowIndex) {
-        const host = matrixBody.querySelector(`[data-combo-options="${rowIndex}"]`);
-        if (host) host.innerHTML = renderComboOptions(rowIndex, rowSelections[rowIndex] || []);
-    }
-
-    function rerenderRow(rowIndex) {
-        const row = matrixRows[rowIndex];
-        if (!row) return;
-        // Replace only the obligation cell so the rest of the row stays put.
-        // Direct children only: an expanded/hidden preview card carries its
-        // own evidence <table>, so querySelectorAll("tr") would also count
-        // those nested rows and point every later matrix row at the wrong tr.
-        const tr = matrixBody.querySelectorAll(":scope > tr")[rowIndex];
-        if (!tr) return;
-        // Build a temporary tr just to lift the fresh cell markup out of it.
-        const tmp = document.createElement("tbody");
-        tmp.innerHTML = renderRow(row, rowIndex);
-        const freshCell = tmp.querySelector("td.col-obligation-cell");
-        const oldCell   = tr.querySelector("td.col-obligation-cell");
-        if (freshCell && oldCell) oldCell.replaceWith(freshCell);
-        // No rewiring needed: every control in the cell is driven by the
-        // delegated handlers bound once on matrixBody in renderMatrix().
-        // Repopulate previews for whatever obligations are still selected.
-        (rowSelections[rowIndex] || []).forEach(id => updateSinglePreview(rowIndex, id));
-    }
-
-    function addObligationToRow(rowIndex, obligationId) {
-        const ids = rowSelections[rowIndex] || (rowSelections[rowIndex] = []);
-        if (ids.includes(obligationId)) return;
-        ids.push(obligationId);
-        // New selection - expand its preview by default so the user can
-        // immediately verify the obligation they picked.
-        previewExpanded.add(`${rowIndex}|${obligationId}`);
-        rerenderRow(rowIndex);
-    }
-
-    function removeObligationFromRow(rowIndex, obligationId) {
-        const ids = rowSelections[rowIndex] || [];
-        const idx = ids.indexOf(obligationId);
-        if (idx < 0) return;
-        ids.splice(idx, 1);
-        previewExpanded.delete(`${rowIndex}|${obligationId}`);
-        rerenderRow(rowIndex);
-    }
-
-    async function updateSinglePreview(rowIndex, obligationId) {
-        const preview = matrixBody.querySelector(`[data-row-preview="${rowIndex}"]`);
-        if (!preview) return;
-
-        const selectedIds = rowSelections[rowIndex] || [];
-        if (selectedIds.length === 0) {
-            preview.hidden = true;
-            preview.innerHTML = "";
-            return;
+    // Re-paints both lists, counts and button states of one block.  The
+    // search boxes are left alone so typing keeps focus.
+    function renderLists(index) {
+        const picks = rowPicks[index];
+        for (const side of ["available", "mapped"]) {
+            const all = sideIds(index, side);
+            // Picks only ever refer to rows currently on this side.
+            picks[side].forEach(id => { if (!all.includes(id)) picks[side].delete(id); });
+            const ids = visibleIds(index, side);
+            const host = matrixBody.querySelector(`[data-om-list="${index}|${side}"]`);
+            if (host) host.innerHTML = ids.length ? ids.map(id => {
+                const label = obligationLabel(id);
+                return `<div class="om-ob-row">
+                    <label class="om-ob-pick" title="${escapeHtml(label)}">
+                        <input type="checkbox" data-om-pick="${index}|${side}|${escapeHtml(id)}"${picks[side].has(id) ? " checked" : ""}${readonly ? " disabled" : ""}>
+                        <span class="om-ob-name">${escapeHtml(label)}</span>
+                    </label>
+                    <button type="button" class="om-ob-view" data-om-view="${escapeHtml(id)}" title="View obligation" aria-label="View ${escapeHtml(label)}"><i class="fa-solid fa-eye"></i></button>
+                </div>`;
+            }).join("") : `<p class="om-ob-empty">${escapeHtml(emptyText(index, side, all.length))}</p>`;
+            const count = matrixBody.querySelector(`[data-om-count="${index}|${side}"]`);
+            if (count) count.textContent = `${all.length} ${side === "mapped" ? "mapped" : "available"}${readonly ? "" : ` · ${picks[side].size} selected`}`;
         }
-        preview.hidden = false;
+        const move = name => matrixBody.querySelector(`[data-om-move="${index}|${name}"]`);
+        if (move("right")) move("right").disabled = !picks.available.size;
+        if (move("left")) move("left").disabled = !picks.mapped.size;
+        if (move("all-right")) move("all-right").disabled = !visibleIds(index, "available").length;
+        if (move("all-left")) move("all-left").disabled = !visibleIds(index, "mapped").length;
+    }
 
-        // Ensure a card slot exists for each selected obligation; render or
-        // update the specific slot for `obligationId`.
-        selectedIds.forEach(id => {
-            let slot = preview.querySelector(`[data-preview-slot="${rowIndex}|${escapeSelector(id)}"]`);
-            if (!slot) {
-                slot = document.createElement("div");
-                slot.className = "om-preview-slot";
-                slot.dataset.previewSlot = `${rowIndex}|${id}`;
-                slot.innerHTML = `<span class="om-preview-loading">Loading obligation details...</span>`;
-                preview.appendChild(slot);
+    // Distinct empty states, because they call for different actions -- one
+    // "nothing to show" sends a maker hunting for a record that is filtered.
+    function emptyText(index, side, total) {
+        if (total && rowSearch[index]?.[side]) return "No obligation matches the search.";
+        if (side === "mapped") return "No obligations mapped yet.";
+        const eligible = obligationOptions.some(o => isObligationEligible(o.value, matrixRows[index]));
+        return eligible
+            ? "Every obligation for this statement is already mapped."
+            : "No obligation is mapped to this source statement. Map it on the Obligation Master screen to list it here.";
+    }
+
+    // > / < move the ticked rows; >> / << move every row currently shown (a
+    // search narrows what "all" means, the same way it narrows the list).
+    function moveObligations(index, move) {
+        const mapped = rowSelections[index] || (rowSelections[index] = []);
+        const picks = rowPicks[index];
+        if (move === "right" || move === "all-right") {
+            const ids = move === "right" ? [...picks.available] : visibleIds(index, "available");
+            ids.forEach(id => { if (!mapped.includes(id)) mapped.push(id); });
+            picks.available.clear();
+        } else {
+            const ids = new Set(move === "left" ? [...picks.mapped] : visibleIds(index, "mapped"));
+            rowSelections[index] = mapped.filter(id => !ids.has(id));
+            picks.mapped.clear();
+        }
+        renderLists(index);
+    }
+
+    function bindMatrixEvents() {
+        if (matrixBody.dataset.matrixBound) return;
+        matrixBody.dataset.matrixBound = "1";
+        matrixBody.addEventListener("click", event => {
+            const view = event.target.closest("[data-om-view]");
+            if (view) { event.preventDefault(); openObligationView(view.dataset.omView); return; }
+            const move = event.target.closest("[data-om-move]");
+            if (move && !readonly) {
+                const [index, name] = move.dataset.omMove.split("|");
+                moveObligations(Number(index), name);
             }
         });
-        // Drop slots for obligations that were removed from the selection.
-        preview.querySelectorAll("[data-preview-slot]").forEach(slot => {
-            const [, id] = slot.dataset.previewSlot.split("|");
-            if (!selectedIds.includes(id)) slot.remove();
+        matrixBody.addEventListener("change", event => {
+            const pick = event.target.closest("[data-om-pick]");
+            if (!pick || readonly) return;
+            const [index, side, id] = pick.dataset.omPick.split("|");
+            const picks = rowPicks[Number(index)][side];
+            if (pick.checked) picks.add(id); else picks.delete(id);
+            renderLists(Number(index));
         });
+        matrixBody.addEventListener("input", event => {
+            const search = event.target.closest("[data-om-search]");
+            if (!search) return;
+            const [index, side] = search.dataset.omSearch.split("|");
+            rowSearch[Number(index)][side] = search.value;
+            renderLists(Number(index));
+        });
+    }
 
+    /* ---------- obligation view popup ----------
+       Opened only from the eye icon.  One <dialog> reused for every view;
+       Esc, the close button and a click on the backdrop all close it. */
+    let obligationDialog = null;
+    function ensureObligationDialog() {
+        if (obligationDialog) return obligationDialog;
+        obligationDialog = document.createElement("dialog");
+        obligationDialog.className = "om-ob-dialog";
+        obligationDialog.innerHTML = `<div class="om-ob-dialog-head">
+                <h2 data-om-dialog-title>Obligation</h2>
+                <button type="button" class="om-ob-dialog-close" data-om-dialog-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="om-ob-dialog-body" data-om-dialog-body></div>`;
+        document.body.appendChild(obligationDialog);
+        obligationDialog.addEventListener("click", event => {
+            if (event.target === obligationDialog || event.target.closest("[data-om-dialog-close]")) obligationDialog.close();
+        });
+        return obligationDialog;
+    }
+
+    async function openObligationView(obligationId) {
+        const dialog = ensureObligationDialog();
+        const body = dialog.querySelector("[data-om-dialog-body]");
+        dialog.querySelector("[data-om-dialog-title]").textContent = obligationLabel(obligationId);
+        body.innerHTML = `<p class="om-preview-loading">Loading obligation details...</p>`;
+        if (!dialog.open) dialog.showModal();
         try {
             const ob = await loadObligation(Number(obligationId));
-            const slot = preview.querySelector(`[data-preview-slot="${rowIndex}|${escapeSelector(obligationId)}"]`);
-            if (slot) slot.innerHTML = renderInlinePreview(ob, rowIndex, obligationId);
+            dialog.querySelector("[data-om-dialog-title]").textContent = ob.ObligationName || ob.obligationName || obligationLabel(obligationId);
+            body.innerHTML = renderObligationDetails(ob);
         } catch (error) {
-            const slot = preview.querySelector(`[data-preview-slot="${rowIndex}|${escapeSelector(obligationId)}"]`);
-            if (slot)
-                slot.innerHTML = `<span class="om-preview-error">${escapeHtml(error.message || "Could not load obligation details.")}</span>`;
+            body.innerHTML = `<p class="om-preview-error">${escapeHtml(error.message || "Could not load obligation details.")}</p>`;
         }
     }
 
-    // CSS attribute-selector-safe version of an id (digits are fine but we
-    // stay defensive in case obligation ids ever become alphanumeric).
-    function escapeSelector(value) {
-        return String(value ?? "").replace(/["\\]/g, "\\$&");
-    }
-
-    // Expandable inline preview card.  Collapsed view: name + summary chips +
-    // evidence-type name summary.  Expanded view: additionally shows the full
-    // evidence-details table right inside the same card - no separate popup.
-    function renderInlinePreview(ob, rowIndex, obligationId) {
-        const name          = ob.ObligationName || ob.obligationName || "(unnamed)";
-        const exec          = ob.ExecutionFrequency || ob.executionFrequency || "-";
-        const assurance     = ob.AssuranceFrequency || ob.assuranceFrequency || "-";
-        const retention     = String(ob.RetentionPeriod || ob.RetentionRequirement || ob.retentionPeriod || "").trim() || "-";
-        const evidenceTypes = (ob.EvidenceTypes || ob.evidenceTypes || "").trim();
-        const evidenceCount = Number(ob.EvidenceCount ?? ob.evidenceCount ?? 0);
-        const previewKey    = `${rowIndex}|${obligationId}`;
-        const isExpanded    = previewExpanded.has(previewKey);
-        const detailsDomId  = `om-preview-details-${rowIndex}-${obligationId}`;
-
-        const summaryChips = [
-            ["Execution Frequency", exec],
-            ["Assurance Frequency", assurance],
-            ["Retention Period",    retention],
-            ["Evidence",            String(evidenceCount)],
-        ].map(([label, value]) =>
-            `<span class="om-preview-chip"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</span>`).join("");
-
-        // Evidence Type names summary line - truncated when very long so the
-        // collapsed card stays compact; full names are visible in the details
-        // table when the user expands.
-        let evidenceTypesSummary = "";
-        if (evidenceTypes) {
-            const shown = evidenceTypes.length > 90 ? evidenceTypes.slice(0, 88).replace(/,\s*[^,]*$/, "") + " ..." : evidenceTypes;
-            evidenceTypesSummary = `<div class="om-preview-evidence"><strong>Evidence Types:</strong> ${escapeHtml(shown)}</div>`;
-        }
-
+    function renderObligationDetails(ob) {
+        const pick = (...names) => {
+            for (const name of names) {
+                const value = ob[name] ?? ob[name[0].toLowerCase() + name.slice(1)];
+                if (value !== undefined && value !== null && String(value).trim() !== "") return String(value).trim();
+            }
+            return "";
+        };
+        const facts = [
+            ["Obligation Type", pick("ObligationTypeName", "ObligationType", "ObligationTypeCode")],
+            ["Execution Frequency", pick("ExecutionFrequency")],
+            ["Assurance Frequency", pick("AssuranceFrequency")],
+            ["Retention Period", pick("RetentionPeriod", "RetentionRequirement")],
+            ["Evidence", String(Number(ob.EvidenceCount ?? ob.evidenceCount ?? 0))],
+            ["Status", pick("Status")]
+        ].filter(([, value]) => value);
+        const text = pick("ObligationText", "Description");
+        const keywords = pick("Keywords");
+        const evidenceTypes = pick("EvidenceTypes");
+        const remarks = pick("Remarks");
         const evidence = parseJsonArray(ob.EvidenceRequirementsJson || ob.evidenceRequirementsJson);
-        const detailsBody = evidence.length === 0
+        const evidenceTable = evidence.length === 0
             ? `<p class="om-preview-empty">No evidence rows configured for this Obligation.</p>`
             : `<table class="om-preview-evidence-table">
                 <thead><tr><th>Evidence Type</th><th>Cadence</th><th>Assurance Frequency</th><th>Retention Period</th><th>Remarks</th></tr></thead>
@@ -698,22 +597,13 @@
                     <td>${escapeHtml(e.Remarks || "")}</td>
                 </tr>`).join("")}</tbody>
               </table>`;
-
-        return `<div class="om-preview-card om-preview-card-expandable${isExpanded ? " is-expanded" : ""}" data-preview-card="${previewKey}">
-            <div class="om-preview-head">
-                <span class="om-preview-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
-                <button type="button" class="om-preview-toggle" data-preview-toggle="${previewKey}" aria-expanded="${isExpanded ? "true" : "false"}" aria-controls="${detailsDomId}">
-                    <span class="om-preview-toggle-label">${isExpanded ? "Hide Details" : "Show Details"}</span>
-                    <i class="fa-solid fa-chevron-${isExpanded ? "up" : "down"}" aria-hidden="true"></i>
-                </button>
-            </div>
-            <div class="om-preview-row">${summaryChips}</div>
-            ${evidenceTypesSummary}
-            <div class="om-preview-details" id="${detailsDomId}"${isExpanded ? "" : " hidden"}>
-                <div class="om-preview-details-heading">Evidence Details</div>
-                ${detailsBody}
-            </div>
-        </div>`;
+        return `<div class="om-preview-row">${facts.map(([label, value]) =>
+                `<span class="om-preview-chip"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</span>`).join("")}</div>
+            ${text ? `<div class="om-ob-dialog-section"><h3>Obligation Description</h3><p>${escapeHtml(text)}</p></div>` : ""}
+            ${keywords ? `<div class="om-ob-dialog-section"><h3>Keywords</h3><p>${escapeHtml(keywords)}</p></div>` : ""}
+            ${evidenceTypes ? `<div class="om-ob-dialog-section"><h3>Evidence Types</h3><p>${escapeHtml(evidenceTypes)}</p></div>` : ""}
+            ${remarks ? `<div class="om-ob-dialog-section"><h3>Remarks</h3><p>${escapeHtml(remarks)}</p></div>` : ""}
+            <div class="om-ob-dialog-section"><h3>Evidence Details</h3>${evidenceTable}</div>`;
     }
 
     async function loadObligation(id) {

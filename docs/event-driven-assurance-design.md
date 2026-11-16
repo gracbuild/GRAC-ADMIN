@@ -1,5 +1,7 @@
 # Event-Driven Assurance — Architecture Note
 
+> **2026-11-04 -- superseded by migration 086.** An Assurance obligation is now **Scheduled only**. "Raised every time an event occurs" is the **Event Response** type: it asks Applies To (People / Asset), the Event, the Response Action and Due Within (days). 086 converted every event-driven assurance spec to an Event Response row (logged in `migration_086_assurance_conversion`), re-pointed `fn_cm_assurance_specs_for_event` at Event Response so Raise Event and the people auto-raise keep working, and added `ck_cm_assurance_spec_scheduled_only`. Full write-up, run order and test list: Practice Management `docs/event-response-event-driven.md`. The runtime design below (occurrences, checklist items, SLA due dates) is unchanged; read "assurance spec" as "Event Response" for what an event raises.
+
 **Problem.** An Assurance obligation may be *scheduled* (quarterly, annually) or
 *event-driven* (every time a person is onboarded, every time an asset is
 decommissioned). For event-driven assurance, each occurrence of the event must

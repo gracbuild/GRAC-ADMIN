@@ -1,4 +1,4 @@
-@{
+﻿@{
     var mode = (ViewBag.Mode as string ?? "add").ToLowerInvariant();
     var readonlyMode = mode == "view";
     ViewData["Title"] = readonlyMode ? "View Practice-Obligation Mapping"
@@ -50,46 +50,25 @@
             <div>
                 <h2>Mapped Statement Releases</h2>
                 <p>
-                    Select one or more Obligations that apply on each Statement / Release row.
-                    Multiple obligations may be attached to the same cell.
+                    One block per source statement linked to the Practice.  Tick obligations and use
+                    <strong>&gt;</strong> / <strong>&gt;&gt;</strong> to map them, <strong>&lt;</strong> / <strong>&lt;&lt;</strong> to remove them.
+                    Nothing is saved until <strong>Save Mappings</strong>.
                 </p>
-                @* Says out loud what the picker is doing, so a maker who cannot
-                   find an obligation knows where to go and fix it rather than
-                   assuming the record is missing.  The rule itself lives in
+                @* Says out loud what the Available list is doing, so a maker who
+                   cannot find an obligation knows where to go and fix it rather
+                   than assuming the record is missing.  The rule itself lives in
                    isObligationEligible() in obligation-mapping-form.js. *@
                 <p class="om-card-note">
-                    Each row lists only the obligations mapped to that row's
+                    Available lists only the obligations mapped to that block's
                     <strong>source statement</strong> on the Obligation Master screen.
                     Obligations with no source statement mapped are not listed.
                 </p>
             </div>
         </div>
-        <div class="om-table-wrap">
-            <table class="om-table">
-                <colgroup>
-                    <col class="col-authority">
-                    <col class="col-artifact">
-                    <col class="col-release">
-                    <col class="col-stref">
-                    <col class="col-sttitle">
-                    <col class="col-obligation">
-                </colgroup>
-                <thead>
-                    <tr>
-                        <th>Authority</th>
-                        <th>Artifact / Framework</th>
-                        <th>Release / Version</th>
-                        <th>Statement Reference</th>
-                        <th>Statement Title</th>
-                        <th>Mapped Obligations</th>
-                    </tr>
-                </thead>
-                <tbody id="om-matrix-body">
-                    <tr>
-                        <td colspan="6" class="empty">Pick a Practice to load mapped statement releases.</td>
-                    </tr>
-                </tbody>
-            </table>
+        @* Statement blocks (reference / title row, then the Available | buttons |
+           Mapped row) are rendered here by obligation-mapping-form.js. *@
+        <div id="om-matrix-body" class="om-stmt-blocks">
+            <div class="om-stmt-empty">Pick a Practice to load mapped statement releases.</div>
         </div>
     </section>
 </form>

@@ -357,12 +357,54 @@
     min-height: 220px;
 }
 
+/* Unmapped | > < | Mapped dual list (built by obligation-master-form.js).
+   Panels reuse .source-map-panel / -head from repository-actions.css; the
+   trees reuse .requirement-control-tree / .req-tree-*. */
+.omf-dual {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+}
+.omf-dual .omf-dual-panel {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.omf-dual .omf-dual-tree {
+    flex: 1;
+    min-height: 320px;
+    max-height: 430px;
+    border: 0;
+    border-radius: 0;
+}
+.omf-dual-actions {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+}
+.omf-dual-actions .button {
+    min-width: 42px;
+    justify-content: center;
+}
+.omf-dual-actions .button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
 @media (max-width: 900px) {
     /* One column: the search box next to the heading has nowhere to go on a
        narrow screen, and squeezing it makes both unreadable. */
     .omf-statement-map .requirement-control-head {
         grid-template-columns: 1fr;
     }
+    /* Stack the two lists; the move buttons sit between them, pointing
+       down (map) and up (remove). */
+    .omf-dual { grid-template-columns: 1fr; }
+    .omf-dual-actions { flex-direction: row; }
+    .omf-dual-actions .button i { transform: rotate(90deg); }
+    .omf-dual .source-map-panel-head { grid-template-columns: 1fr; }
     .omf-evidence-table thead { display: none; }
     .omf-evidence-table, .omf-evidence-table tbody,
     .omf-evidence-table tr, .omf-evidence-table td { display: block; width: 100%; }
@@ -377,4 +419,42 @@
     .omf-evidence-table td.omf-ev-actions { text-align: right; }
     .omf-confirm-actions { flex-direction: column-reverse; }
     .omf-confirm-actions .button { width: 100%; }
+}
+
+/* 088: a row in the Practice Mapping picker.
+   Rides on .req-tree-control for the grid, hover and type scale, and
+   overrides the two things that assume a statement row:
+
+   - two columns, not four. .req-tree-statement reserves an 18px icon
+     column; this row has no icon, so the text would land there and
+     ellipsis away to a single character.
+   - wrapping text. .req-tree-control span is nowrap + ellipsis, which
+     suits one-line statement references but hides most of a practice
+     name and all of the "via ..." line under it. */
+.omf-practice-row {
+    grid-template-columns: 18px minmax(0, 1fr);
+    align-items: start;
+    /* .req-tree-control indents 42px to sit under a tree parent; this list
+       is flat, and .req-tree-statement was what used to zero it. */
+    margin-left: 0;
+    padding: 6px 8px;
+}
+
+.omf-practice-row input {
+    margin-top: 2px;   /* optical align with the first line, not the block */
+}
+
+.omf-practice-row span {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    line-height: 1.4;
+}
+
+/* The statement references that explain why the practice is on offer.
+   Its own line, so a practice mapped to several statements does not push
+   the name out of view. */
+.omf-practice-row .map-hint {
+    margin-top: 1px;
+    white-space: normal;
 }
