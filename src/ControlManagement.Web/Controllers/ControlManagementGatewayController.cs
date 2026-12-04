@@ -60,6 +60,10 @@ public sealed class ControlManagementGatewayController(SecureRepositoryClient cl
                     // not contain it, so the order is belt and braces.
                     : entityType.Equals("statement-practice-obligations", StringComparison.OrdinalIgnoreCase)
                         ? "framework-statements"
+                        // 092: the framework dashboard lists releases with their
+                        // counts -- gated on Releases VIEW, same as the API.
+                        : entityType.Equals("framework-dashboard", StringComparison.OrdinalIgnoreCase)
+                            ? "releases"
                         : ObligationStatementMapReads.Contains(entityType)
                             ? "obligations"
                             : entityType;

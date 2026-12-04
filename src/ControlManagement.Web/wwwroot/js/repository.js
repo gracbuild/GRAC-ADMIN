@@ -87,7 +87,7 @@
   // statements rather than the nodes, so it pages by statement and carries the
   // hosting nodes along as headers -- see renderFrameworkStatementRows().
   const GRID_PAGE_SIZE = 10;
-  const state = { id: 0, mode: "add", lookups: {}, records: [], gridPage: 1, gridPageSize: GRID_PAGE_SIZE, gridTotal: 0, changeModules: [], loadVersion: 0, collapsed: new Set(), formContext: {}, navigationCode: query.get("code") || "", navigationContext: null, similarControls: [], similarFilters: {}, similarSort: { key: "MatchCount", direction: "desc" }, frameworkStatementNodes: [], frameworkStatementReleases: [] };
+  const state = { id: 0, mode: "add", lookups: {}, records: [], gridPage: 1, gridPageSize: GRID_PAGE_SIZE, gridTotal: 0, changeModules: [], loadVersion: 0, collapsed: new Set(), formContext: {}, navigationCode: query.get("code") || "", navigationContext: null, similarControls: [], similarFilters: {}, similarSort: { key: "MatchCount", direction: "desc" }, frameworkStatementNodes: [], frameworkStatementReleases: [], sourceNodePanels: new Set(), sourceNodeStatements: new Map(), statementPracticePanels: new Set(), statementPractices: new Map(), practiceDetails: new Map(), classificationPanels: new Set() };
   // "Practices - Statement Mapping" screen state.  The subject of the mapping is
   // a Practice (requirements table) — the property is named practiceId here to
   // match the on-screen label.  Mapping is persisted via
@@ -162,6 +162,15 @@
   const statementScopedAreas = new Set(["framework-statements"]);
   const artifactFilterAreas = new Set(["releases","source-structure","statement-classifications","framework-statements","obligations","source-control-mappings","applicability-rules"]);
   const releaseFilterAreas = new Set(["source-structure","statement-classifications","framework-statements","obligations","source-control-mappings","applicability-rules"]);
+  // Source Structure and Source Statements show ONE release at a time: no
+  // "All ..." options, and the first Authority -> its first Artifact -> that
+  // Artifact's first Release is selected when nothing else is.
+  const singleReleaseAreas = new Set(["source-structure","framework-statements","statement-classifications"]);
+  const isSingleReleaseArea = () => singleReleaseAreas.has(cmScreen.Key);
+  const firstOptionValue = select => Array.from(select.options).find(option => option.value)?.value || "";
+  // The value a filter falls back to: blank ("All ...") normally, the first
+  // real option on the single-release screens.
+  const defaultFilterValue = select => isSingleReleaseArea() ? firstOptionValue(select) : "";
   const text = (name, label, required = false, extra = {}) => ({ name, label, type: "text", required, ...extra });
   const area = (name, label, required = false, extra = {}) => ({ name, label, type: "textarea", required, full: true, ...extra });
   const select = (name, label, lookup, required = false, extra = {}) => ({ name, label, type: extra.multiple ? "multiselect" : "select", lookup, required, ...extra });
@@ -2036,6 +2045,97 @@
     ids.clear();
     renderRequirementControlTree();
   }
+  // ---------- Practice View: linked statements + obligations by release ----------
+  // View mode only. Replaces the dual mapping tree (which is an editor and
+  // lists every UNMAPPED statement too) with two read-outs:
+  //   1. the Framework Statements this Practice is linked to, grouped by
+  //      Authority / Artifact / Release;
+  //   2. the Obligations mapped to this Practice, each with the Releases (and
+  //      the statements under them) it is mapped for.
+  // Reads 'framework-statement-requirement-mappings' (already loaded) and
+  // 'obligations' filtered by requirementId; no new database read.
+  function practiceReleaseLabel(row) {
+    return [row.Authority, [row.ArtifactCode, row.Artifact].filter(Boolean).join(" - "), row.Release].filter(Boolean).join("  /  ");
+  }
+  function practiceGroupByRelease(rows) {
+    const groups = new Map();
+    rows.forEach(row => {
+      const key = String(row.ReleaseId || practiceReleaseLabel(row));
+      if (!groups.has(key)) groups.set(key, { label: practiceReleaseLabel(row) || "Release not set", rows: [] });
+      groups.get(key).rows.push(row);
+    });
+    return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  }
+  function renderPracticeLinkedStatements(statements) {
+    const mapped = statements.filter(statementIsMapped)
+      .sort((a, b) => String(a.StatementReference || "").localeCompare(String(b.StatementReference || ""), undefined, { numeric: true }));
+    const body = mapped.length
+      ? practiceGroupByRelease(mapped).map(group => `<div class="pv-group">
+          <div class="pv-group-head"><i class="fa-solid fa-tag" aria-hidden="true"></i><span>${escapeHtml(group.label)}</span><span class="pd-count">${group.rows.length}</span></div>
+          <ul class="pv-list">${group.rows.map(statement => `<li>
+            <a class="pv-ref" href="${appUrl(`/Repository/Statement?mode=view&id=${encodeURIComponent(frameworkStatementId(statement))}`)}" title="View source statement">${escapeHtml(statement.StatementReference || "")}</a>
+            <span class="pv-text"><strong>${escapeHtml(statement.StatementTitle || statement.StatementText || "")}</strong>${statement.SourceReference || statement.SourceNode ? `<small>${escapeHtml([statement.SourceReference, statement.SourceNode].filter(Boolean).join(" - "))}</small>` : ""}</span>
+          </li>`).join("")}</ul>
+        </div>`).join("")
+      : `<p class="pd-empty">This practice is not linked to any framework statement.</p>`;
+    return `<section class="pv-section full">
+      <h4 class="pd-section-title"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Linked Framework Statements <span class="pd-count">${mapped.length}</span></h4>
+      ${body}
+    </section>`;
+  }
+  function renderPracticeObligationsView(obligations, practiceId) {
+    if (!obligations.length) return `<p class="pd-empty">No obligation is mapped to this practice.</p>`;
+    return [...obligations]
+      .sort((a, b) => String(obligationName(a)).localeCompare(String(obligationName(b))))
+      .map((ob, index) => {
+        const mappings = parseObligationMappings(ob).filter(m => String(m.RequirementId) === String(practiceId));
+        const groups = practiceGroupByRelease(mappings);
+        const frequency = obligationFrequency(ob);
+        const evidence = parseObligationEvidence(ob);
+        const facts = [
+          frequency && ["Execution Frequency", frequency],
+          ob.AssuranceFrequency && ["Assurance Frequency", ob.AssuranceFrequency],
+          ["Evidence", evidence.length ? evidence.map(e => e.EvidenceType).filter(Boolean).join(", ") : "None"]
+        ].filter(Boolean);
+        return `<article class="pd-obligation">
+          <header class="pd-obligation-head">
+            <span class="pd-obligation-no">${index + 1}</span>
+            <h4>${escapeHtml(obligationName(ob))}</h4>
+            ${ob.TypeName ? `<span class="pd-type">${escapeHtml(ob.TypeName)}</span>` : ""}
+            ${badge(ob.Status || "Active")}
+          </header>
+          <dl class="pd-grid pv-facts">${facts.map(([label, value]) => pdField(label, value)).join("")}</dl>
+          <h5 class="pd-subhead">Mapped Releases <span class="pd-count">${groups.length}</span></h5>
+          ${groups.length ? `<ul class="pv-release-list">${groups.map(group => `<li>
+              <span class="pv-release"><i class="fa-solid fa-tag" aria-hidden="true"></i> ${escapeHtml(group.label)}</span>
+              <span class="pv-chips">${group.rows.filter(m => m.StatementReference).map(m => `<span class="pv-chip" title="${escapeHtml(m.StatementTitle || "")}">${escapeHtml(m.StatementReference)}</span>`).join("")}</span>
+            </li>`).join("")}</ul>` : `<p class="pd-empty">No release mapping for this practice.</p>`}
+        </article>`;
+      }).join("");
+  }
+  async function renderPracticeView(statements) {
+    const practiceId = state.id;
+    const section = document.createElement("div");
+    section.className = "practice-view full";
+    section.innerHTML = `${renderPracticeLinkedStatements(statements)}
+      <section class="pv-section full">
+        <h4 class="pd-section-title"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Mapped Obligations <span class="pd-count" data-pv-obligation-count>…</span></h4>
+        <div data-pv-obligations><div class="pd-state"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Loading obligations...</div></div>
+      </section>`;
+    fieldsHost.append(section);
+    const host = section.querySelector("[data-pv-obligations]");
+    const count = section.querySelector("[data-pv-obligation-count]");
+    try {
+      const obligations = practiceId ? await fetchRows("obligations", { requirementId: practiceId, status: "" }) || [] : [];
+      if (state.id !== practiceId || !document.contains(host)) return;
+      count.textContent = obligations.length;
+      host.innerHTML = renderPracticeObligationsView(obligations, practiceId);
+    } catch (error) {
+      if (!document.contains(host)) return;
+      count.textContent = "";
+      host.innerHTML = `<div class="pd-state is-error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ${escapeHtml(error.message || "Could not load the mapped obligations.")}</div>`;
+    }
+  }
   async function initRequirementControlMapping(readonly) {
     requirementMapState.readonly = readonly;
     requirementMapState.collapsed.clear();
@@ -2048,6 +2148,8 @@
     requirementMapState.nodes = nodes.filter(node => !["inactive", "retired"].includes(String(node.Status || "").toLowerCase()));
     requirementMapState.statements = statements;
     requirementMapState.original = new Set(statements.filter(statementIsMapped).map(frameworkStatementId));
+    // View mode: read-outs instead of the mapping editor.
+    if (readonly) { await renderPracticeView(statements); return; }
     const panel = (side, title, hint) => `<section class="source-map-panel req-dual-panel"><div class="source-map-panel-head"><div><strong>${title}</strong><small data-req-count="${side}">0</small><small class="map-hint">${hint}</small></div><input type="search" data-req-search="${side}" placeholder="Search ${side === "left" ? "unmapped" : "mapped"}..."></div><div class="requirement-control-tree req-dual-tree" data-req-tree="${side}"></div></section>`;
     const actions = readonly ? `<div class="req-dual-actions"></div>` : `<div class="req-dual-actions"><button type="button" class="button" data-req-move="right" title="Map selected statements" aria-label="Map selected statements"><i class="fa-solid fa-angle-right"></i></button><button type="button" class="button" data-req-move="left" title="Remove selected statements" aria-label="Remove selected statements"><i class="fa-solid fa-angle-left"></i></button></div>`;
     const section = document.createElement("section");
@@ -2874,14 +2976,420 @@
     return flattened.map(({ row, depth, hasChildren }) => {
       const nodeId = String(row.Id), collapsed = state.collapsed.has(nodeId);
       const toggle = hasChildren ? `<button type="button" class="tree-toggle" data-tree-toggle="${escapeHtml(nodeId)}" aria-label="${collapsed ? "Expand" : "Collapse"} ${escapeHtml(row.Reference)}"><i class="fa-solid fa-chevron-${collapsed ? "right" : "down"}"></i></button>` : `<span class="tree-toggle-spacer"></span>`;
-      return `<tr class="tree-row${hasChildren ? " tree-parent-row" : ""}" data-tree-node-id="${escapeHtml(nodeId)}" data-tree-depth="${depth}">
-        <td><span class="tree-node" style="--tree-depth:${depth}">${toggle}<span class="tree-reference">${escapeHtml(row.Reference)}</span></span></td>
+      const panelOpen = state.sourceNodePanels.has(nodeId);
+      return `<tr class="tree-row source-node-row${hasChildren ? " tree-parent-row" : ""}${panelOpen ? " is-panel-open" : ""}" data-tree-node-id="${escapeHtml(nodeId)}" data-tree-depth="${depth}" tabindex="0" aria-expanded="${panelOpen}" title="Click to ${panelOpen ? "hide" : "show"} the source statements under this node">
+        <td><span class="tree-node" style="--tree-depth:${depth}">${toggle}<span class="tree-reference">${escapeHtml(row.Reference)}</span><i class="fa-solid fa-chevron-down source-node-panel-caret" aria-hidden="true"></i></span></td>
         <td><span class="tree-title" title="${escapeHtml(row.Title || "")}">${escapeHtml(row.Title || "")}</span></td>
         <td><span class="tree-description" title="${escapeHtml(row.Description || "")}">${escapeHtml(row.Description || "")}</span></td>
         <td>${badge(row.Status)}</td>
         <td>${actionMenu(row.Id)}</td>
-      </tr>`;
+      </tr>${panelOpen ? renderSourceNodeStatementPanel(row, depth) : ""}`;
     }).join("");
+  }
+  // Source Structure: clicking a node row opens a nested grid, directly under
+  // the row, listing the Source Statements filed under that node.  The
+  // statements of a release are fetched once (all statuses, so a retired
+  // statement is still visible) and cached until the grid reloads.
+  function sourceNodeStatementsFor(row) {
+    const entry = state.sourceNodeStatements.get(String(row.ReleaseId || ""));
+    if (!entry || entry.status !== "ready") return entry || null;
+    const rowsUnderNode = entry.rows
+      .filter(statement => String(statement.StructureNodeId || statement.structureNodeId || "") === String(row.Id))
+      .sort((a, b) => Number(a.DisplayOrder || 0) - Number(b.DisplayOrder || 0)
+        || String(a.StatementReference || "").localeCompare(String(b.StatementReference || ""), undefined, { numeric: true }));
+    return { status: "ready", rows: rowsUnderNode };
+  }
+  async function ensureSourceNodeStatements(releaseId) {
+    const key = String(releaseId || "");
+    if (!key || state.sourceNodeStatements.has(key)) return;
+    state.sourceNodeStatements.set(key, { status: "loading", rows: [] });
+    const loadVersion = state.loadVersion;
+    try {
+      const statements = await fetchRows("framework-statements", { releaseId: key, status: "" });
+      if (loadVersion !== state.loadVersion) return;
+      state.sourceNodeStatements.set(key, { status: "ready", rows: statements || [] });
+    } catch (error) {
+      if (loadVersion !== state.loadVersion) return;
+      state.sourceNodeStatements.set(key, { status: "error", rows: [], error: error.message || "Could not load the source statements." });
+    }
+    rows.innerHTML = renderRows();
+    updateGridPager();
+  }
+  function toggleSourceNodePanel(nodeId) {
+    const row = state.records.find(record => String(record.Id) === String(nodeId));
+    if (!row) return;
+    const key = String(row.Id);
+    state.sourceNodePanels.has(key) ? state.sourceNodePanels.delete(key) : state.sourceNodePanels.add(key);
+    rows.innerHTML = renderRows();
+    updateGridPager();
+    rows.querySelector(`tr[data-tree-node-id="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+    if (state.sourceNodePanels.has(key)) ensureSourceNodeStatements(row.ReleaseId).catch(() => {});
+  }
+  // Level 3: a statement row inside the node panel opens the Practices mapped
+  // to that statement (framework_statement_requirement_map, Active rows),
+  // fetched per statement on first open and cached until the grid reloads.
+  async function ensureStatementPractices(statementId) {
+    const key = String(statementId || "");
+    if (!key || state.statementPractices.has(key)) return;
+    state.statementPractices.set(key, { status: "loading", rows: [] });
+    const loadVersion = state.loadVersion;
+    try {
+      const mappings = await fetchRows("source-control-mappings", { frameworkStatementId: key, status: "Active" });
+      if (loadVersion !== state.loadVersion) return;
+      const seen = new Set();
+      const practices = (mappings || [])
+        .filter(mapping => String(mapping.FrameworkStatementId || "") === key)
+        .filter(mapping => { const id = String(mapping.RequirementId || ""); if (seen.has(id)) return false; seen.add(id); return true; })
+        .sort((a, b) => String(a.PracticeCode || "").localeCompare(String(b.PracticeCode || ""), undefined, { numeric: true }));
+      state.statementPractices.set(key, { status: "ready", rows: practices });
+    } catch (error) {
+      if (loadVersion !== state.loadVersion) return;
+      state.statementPractices.set(key, { status: "error", rows: [], error: error.message || "Could not load the mapped Practices." });
+    }
+    rows.innerHTML = renderRows();
+    updateGridPager();
+  }
+  function toggleStatementPractices(statementId) {
+    const key = String(statementId || "");
+    if (!key) return;
+    state.statementPracticePanels.has(key) ? state.statementPracticePanels.delete(key) : state.statementPracticePanels.add(key);
+    rows.innerHTML = renderRows();
+    updateGridPager();
+    rows.querySelector(`tr[data-sns-statement-id="${CSS.escape(key)}"], tr.framework-statement-row[data-statement-id="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+    if (state.statementPracticePanels.has(key)) ensureStatementPractices(key).catch(() => {});
+  }
+  function renderStatementPracticePanel(statement, options = {}) {
+    const colspan = options.colspan || 6;
+    const rowClass = options.rowClass || "sns-practice-row";
+    const indent = options.depth != null ? ` style="--tree-depth:${options.depth}"` : "";
+    const key = String(statement.Id);
+    const result = state.statementPractices.get(key);
+    if (!result) queueMicrotask(() => ensureStatementPractices(key).catch(() => {}));
+    let body;
+    if (!result || result.status === "loading") {
+      body = `<div class="sns-practice-state"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Loading mapped Practices...</div>`;
+    } else if (result.status === "error") {
+      body = `<div class="sns-practice-state is-error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ${escapeHtml(result.error)}</div>`;
+    } else if (!result.rows.length) {
+      body = `<div class="sns-practice-state"><i class="fa-solid fa-link-slash" aria-hidden="true"></i> No Practice is mapped to this statement yet.</div>`;
+    } else {
+      body = `<ul class="sns-practice-list">${result.rows.map(practice => `<li class="sns-practice-item" tabindex="0" role="button" title="View practice details" data-practice-detail="${escapeHtml(practice.RequirementId || "")}" data-practice-statement="${escapeHtml(key)}">
+          <span class="sns-practice-code">${escapeHtml(practice.PracticeCode || practice.Code || "")}</span>
+          <span class="sns-practice-name">${escapeHtml(practice.PracticeName || practice.Name || "")}</span>
+          <i class="fa-solid fa-chevron-right sns-practice-open" aria-hidden="true"></i>
+        </li>`).join("")}</ul>`;
+    }
+    const count = result && result.status === "ready" ? `<span class="source-node-panel-count">${result.rows.length}</span>` : "";
+    return `<tr class="${rowClass} table-active" data-practices-for="${escapeHtml(key)}">
+      <td colspan="${colspan}">
+        <div class="sns-practice-panel"${indent}>
+          <div class="sns-practice-head"><i class="fa-solid fa-list-check" aria-hidden="true"></i><strong>Mapped Practices</strong>${count}<span class="source-node-panel-sub">for ${escapeHtml(statement.StatementReference || "")}${statement.StatementTitle ? ` &middot; ${escapeHtml(statement.StatementTitle)}` : ""}</span></div>
+          ${body}
+        </div>
+      </td>
+    </tr>`;
+  }
+  // ---------- Practice details drawer (094) ----------
+  // A practice in the Mapped Practices list (Source Structure statement panel
+  // and Source Statements row panel) opens this drawer: the practice itself,
+  // the obligations assigned to it FOR THIS STATEMENT with their typed detail,
+  // and each obligation's evidence. Reads 'statement-practice-obligations'
+  // (087/088, + PracticeKeywords / EvidenceJson from 094), one fetch per
+  // statement, cached until the grid reloads.
+  //
+  // Field labels mirror OBLIGATION_DETAIL_FIELDS in statement-form.js, which
+  // mirrors TYPE_SCHEMA in obligation-master-form.js. Keep the three in step.
+  const PRACTICE_OBLIGATION_FIELDS = {
+    State: [["attribute","Attribute"],["operator","Operator"],["value","Value"],["unit","Unit"],["tolerance","Tolerance"]],
+    Execution: [["action","Action"],["executionFrequency","Execution Frequency"],["dueWithin","Due Within"],["triggerCondition","Trigger Condition"],["responsibleParty","Responsible Party"]],
+    Assurance: [["verificationMethod","Verification Method"],["assuranceFrequency","Assurance Frequency"],["scope","Scope"],["assuranceParty","Assurance Party"]],
+    EventResponse: [["eventDomain","Applies To"],["eventType","Event"],["responseAction","Response Action"],["slaDays","Due Within (days)"],["triggerEvent","Trigger Event"],["escalationPath","Escalation Path"]],
+    Constraint: [["prohibitedCondition","Prohibited Condition"],["scope","Scope"],["exceptionPolicy","Exception Policy"]],
+    Retention: [["retainedObject","Retained Object"],["minRetentionValue","Min Retention Value"],["minRetentionUnit","Min Retention Unit"],["maxRetentionValue","Max Retention Value"],["maxRetentionUnit","Max Retention Unit"],["disposalPolicy","Disposal Policy"]]
+  };
+  function pdJsonArray(value) {
+    if (Array.isArray(value)) return value;
+    if (!value) return [];
+    try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+  }
+  function pdText(value) {
+    return value === undefined || value === null ? "" : String(value).trim();
+  }
+  function pdField(label, value, full = false) {
+    const text = pdText(value);
+    return `<div class="pd-field${full || text.length > 60 ? " full" : ""}"><dt>${escapeHtml(label)}</dt><dd>${text ? escapeHtml(text) : `<span class="pd-muted">Not set</span>`}</dd></div>`;
+  }
+  async function ensurePracticeDetails(statementId) {
+    const key = String(statementId || "");
+    const cached = state.practiceDetails.get(key);
+    if (cached) return cached;
+    const pending = fetchRows("statement-practice-obligations", { frameworkStatementId: key, status: "" })
+      .then(rows => rows || [])
+      .catch(error => { state.practiceDetails.delete(key); throw error; });
+    state.practiceDetails.set(key, pending);
+    return pending;
+  }
+  function ensurePracticeDetailsPanel() {
+    let panel = document.getElementById("practiceDetailsPanel");
+    if (panel) return panel;
+    panel = document.createElement("div");
+    panel.id = "practiceDetailsPanel";
+    panel.className = "pd-drawer";
+    panel.setAttribute("aria-hidden", "true");
+    panel.innerHTML = `
+      <div class="pd-drawer-overlay" data-practice-panel-close></div>
+      <div class="pd-drawer-card" role="dialog" aria-modal="true" aria-labelledby="practiceDetailsPanelTitle">
+        <div class="pd-drawer-head">
+          <div><span class="pd-drawer-kicker">Practice Details</span><h2 id="practiceDetailsPanelTitle">Practice</h2></div>
+          <button type="button" class="pd-drawer-close" data-practice-panel-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div class="pd-drawer-body" id="practiceDetailsPanelBody"></div>
+      </div>`;
+    document.body.appendChild(panel);
+    panel.addEventListener("click", event => {
+      if (event.target.closest("[data-practice-panel-close]")) closePracticeDetails();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && panel.classList.contains("is-open")) closePracticeDetails();
+    });
+    return panel;
+  }
+  function closePracticeDetails() {
+    const panel = document.getElementById("practiceDetailsPanel");
+    if (!panel || !panel.classList.contains("is-open")) return;
+    panel.classList.remove("is-open");
+    panel.setAttribute("aria-hidden", "true");
+    const opener = panel._opener;
+    panel._opener = null;
+    if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+  }
+  function findStatementForPractice(statementId) {
+    const key = String(statementId || "");
+    const fromGrid = (state.records || []).find(row => String(row.Id) === key && (row.StatementReference || row.StatementTitle));
+    if (fromGrid) return fromGrid;
+    for (const entry of state.sourceNodeStatements.values()) {
+      const match = (entry?.rows || []).find(row => String(row.Id) === key);
+      if (match) return match;
+    }
+    return null;
+  }
+  async function openPracticeDetails(statementId, practiceId) {
+    const panel = ensurePracticeDetailsPanel();
+    const title = panel.querySelector("#practiceDetailsPanelTitle");
+    const body = panel.querySelector("#practiceDetailsPanelBody");
+    const listRow = (state.statementPractices.get(String(statementId))?.rows || [])
+      .find(row => String(row.RequirementId) === String(practiceId)) || {};
+    const statement = findStatementForPractice(statementId);
+    panel._opener = document.activeElement;
+    panel._request = `${statementId}:${practiceId}`;
+    title.textContent = [listRow.PracticeCode, listRow.PracticeName].filter(Boolean).join(" - ") || "Practice";
+    body.innerHTML = `<div class="pd-state"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Loading practice details...</div>`;
+    panel.classList.add("is-open");
+    panel.setAttribute("aria-hidden", "false");
+    panel.querySelector(".pd-drawer-close")?.focus({ preventScroll: true });
+    try {
+      const rows = await ensurePracticeDetails(statementId);
+      if (panel._request !== `${statementId}:${practiceId}`) return;
+      const practice = rows.find(row => String(row.PracticeId ?? row.Id) === String(practiceId));
+      body.innerHTML = renderPracticeDetailsBody(practice, listRow, statement);
+    } catch (error) {
+      if (panel._request !== `${statementId}:${practiceId}`) return;
+      body.innerHTML = `<div class="pd-state is-error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ${escapeHtml(error.message || "Could not load the practice details.")}</div>`;
+    }
+  }
+  function renderPracticeEvidence(evidence) {
+    if (!evidence.length) return `<p class="pd-empty">No evidence is configured for this obligation.</p>`;
+    return `<div class="pd-evidence-wrap"><table class="pd-evidence">
+      <thead><tr><th>Evidence Type</th><th>Assurance Frequency</th><th>Cadence</th><th>Retention</th><th>Remarks</th></tr></thead>
+      <tbody>${evidence.map(item => `<tr>
+        <td>${escapeHtml(pdText(item.EvidenceType))}</td>
+        <td>${escapeHtml(pdText(item.Frequency))}</td>
+        <td>${escapeHtml(pdText(item.EvidenceCadence))}</td>
+        <td>${escapeHtml(pdText(item.RetentionRequirement))}</td>
+        <td>${escapeHtml(pdText(item.Remarks))}</td>
+      </tr>`).join("")}</tbody>
+    </table></div>`;
+  }
+  function renderPracticeObligation(ob, index) {
+    const typeCode = pdText(ob.ObligationTypeCode);
+    const detail = ob.Detail || {};
+    const fields = (PRACTICE_OBLIGATION_FIELDS[typeCode] || []).filter(([name]) => pdText(detail[name]) !== "");
+    const evidence = pdJsonArray(ob.EvidenceJson);
+    const status = pdText(ob.Status);
+    return `<article class="pd-obligation">
+      <header class="pd-obligation-head">
+        <span class="pd-obligation-no">${index + 1}</span>
+        <h4>${escapeHtml(pdText(ob.ObligationName) || "Obligation")}</h4>
+        ${ob.ObligationType ? `<span class="pd-type">${escapeHtml(ob.ObligationType)}</span>` : ""}
+        ${status && status !== "Active" ? badge(status) : ""}
+      </header>
+      ${pdText(ob.ObligationDescription) && pdText(ob.ObligationDescription) !== pdText(ob.ObligationName) ? `<p class="pd-obligation-text">${escapeHtml(ob.ObligationDescription)}</p>` : ""}
+      <h5 class="pd-subhead">${escapeHtml(pdText(ob.ObligationType) || "Obligation")} Details</h5>
+      ${fields.length
+        ? `<dl class="pd-grid">${fields.map(([name, label]) => pdField(label, detail[name])).join("")}${ob.Release ? pdField("Release", ob.Release) : ""}</dl>`
+        : `<p class="pd-empty">No ${escapeHtml(pdText(ob.ObligationType) || "typed")} detail has been captured for this obligation.</p>`}
+      <h5 class="pd-subhead">Evidence <span class="pd-count">${evidence.length}</span></h5>
+      ${renderPracticeEvidence(evidence)}
+    </article>`;
+  }
+  function renderPracticeDetailsBody(practice, listRow, statement) {
+    const source = practice || {};
+    const code = pdText(source.PracticeCode || listRow.PracticeCode);
+    const name = pdText(source.PracticeName || listRow.PracticeName);
+    const status = pdText(source.PracticeStatus || listRow.PracticeStatus || listRow.Status);
+    const keywords = pdText(source.PracticeKeywords).split(/[,;|]/).map(item => item.trim()).filter(Boolean);
+    const obligations = pdJsonArray(source.ObligationsJson);
+    const statementLine = statement
+      ? `<div class="pd-context"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Mapped to <strong>${escapeHtml(statement.StatementReference || "")}</strong>${statement.StatementTitle ? ` &middot; ${escapeHtml(statement.StatementTitle)}` : ""}</div>`
+      : "";
+    return `
+      ${statementLine}
+      <section class="pd-section">
+        <div class="pd-practice-head">
+          <span class="pd-code">${escapeHtml(code)}</span>
+          <h3>${escapeHtml(name)}</h3>
+          ${status ? badge(status) : ""}
+        </div>
+        <dl class="pd-grid">
+          ${pdField("Practice Statement", source.PracticeDescription, true)}
+          ${pdField("Objective", source.PracticeObjective, true)}
+          <div class="pd-field full"><dt>Keywords</dt><dd>${keywords.length ? `<span class="pd-tags">${keywords.map(word => `<span class="pd-tag">${escapeHtml(word)}</span>`).join("")}</span>` : `<span class="pd-muted">Not set</span>`}</dd></div>
+        </dl>
+        ${practice ? "" : `<p class="pd-empty">The full practice record could not be read for this statement.</p>`}
+      </section>
+      <section class="pd-section">
+        <h4 class="pd-section-title"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Mapped Obligations <span class="pd-count">${obligations.length}</span></h4>
+        ${obligations.length
+          ? obligations.map(renderPracticeObligation).join("")
+          : `<p class="pd-empty">No obligation is mapped to this practice for this statement.</p>`}
+      </section>`;
+  }
+  // ---------- Source Classification: statements under a classification ----------
+  // Clicking a classification row opens, directly beneath it, the Source
+  // Statements mapped to that classification (framework_statement_
+  // classification_map, via the ClassificationIds the framework-statements read
+  // returns). The release's statements are fetched once and shared with the
+  // Source Structure cache. A statement row then opens its mapped Practices,
+  // and a practice opens the Practice Details drawer, as on Source Structure.
+  function classificationStatementsFor(row) {
+    const entry = state.sourceNodeStatements.get(String(row.ReleaseId || ""));
+    if (!entry || entry.status !== "ready") return entry || null;
+    const id = String(row.Id);
+    const mapped = entry.rows
+      .filter(statement => String(statement.ClassificationIds || "").split(",").map(value => value.trim()).includes(id))
+      .sort((a, b) => String(a.SourceReference || "").localeCompare(String(b.SourceReference || ""), undefined, { numeric: true })
+        || Number(a.DisplayOrder || 0) - Number(b.DisplayOrder || 0)
+        || String(a.StatementReference || "").localeCompare(String(b.StatementReference || ""), undefined, { numeric: true }));
+    return { status: "ready", rows: mapped };
+  }
+  function toggleClassificationPanel(classificationId) {
+    const key = String(classificationId || "");
+    if (!key) return;
+    state.classificationPanels.has(key) ? state.classificationPanels.delete(key) : state.classificationPanels.add(key);
+    rows.innerHTML = renderRows();
+    updateGridPager();
+    rows.querySelector(`tr[data-classification-id="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+    const row = (state.records || []).find(item => String(item.Id) === key);
+    if (row && state.classificationPanels.has(key)) ensureSourceNodeStatements(row.ReleaseId).catch(() => {});
+  }
+  function renderClassificationStatementPanel(row) {
+    const colspan = cmScreen.Columns.length + 1;
+    const result = classificationStatementsFor(row);
+    if (!result) queueMicrotask(() => ensureSourceNodeStatements(row.ReleaseId).catch(() => {}));
+    let body;
+    if (!result || result.status === "loading") {
+      body = `<div class="source-node-panel-state"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Loading source statements...</div>`;
+    } else if (result.status === "error") {
+      body = `<div class="source-node-panel-state is-error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ${escapeHtml(result.error)}</div>`;
+    } else if (!result.rows.length) {
+      body = `<div class="source-node-panel-state"><i class="fa-regular fa-file-lines" aria-hidden="true"></i> No source statement is mapped to this classification.</div>`;
+    } else {
+      body = `<div class="source-node-panel-scroll"><table class="source-node-statements">
+          <thead><tr><th>Reference</th><th>Title</th><th>Statement</th><th>Source Structure</th><th>Status</th><th><span class="visually-hidden">Open</span></th></tr></thead>
+          <tbody>${result.rows.map(statement => {
+            const text = statement.StatementText || "";
+            const source = [statement.SourceReference, statement.SourceNode].filter(Boolean).join(" - ");
+            const viewUrl = appUrl(`/Repository/Statement?mode=view&id=${encodeURIComponent(statement.Id)}`);
+            const statementId = String(statement.Id);
+            const practicesOpen = state.statementPracticePanels.has(statementId);
+            return `<tr class="sns-row${practicesOpen ? " is-open" : ""}" data-sns-statement-id="${escapeHtml(statementId)}" tabindex="0" aria-expanded="${practicesOpen}" title="Click to ${practicesOpen ? "hide" : "show"} the Practices mapped to this statement">
+              <td class="sns-ref"><i class="fa-solid fa-chevron-right sns-caret" aria-hidden="true"></i>${escapeHtml(statement.StatementReference || "")}</td>
+              <td class="sns-title">${escapeHtml(statement.StatementTitle || "")}</td>
+              <td class="sns-text"><span title="${escapeHtml(text)}">${escapeHtml(text)}</span></td>
+              <td class="sns-class"><span title="${escapeHtml(source)}">${escapeHtml(source)}</span></td>
+              <td>${badge(statement.Status || "")}</td>
+              <td class="sns-open"><a href="${viewUrl}" class="sns-open-link" title="View source statement" aria-label="View source statement ${escapeHtml(statement.StatementReference || "")}"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></td>
+            </tr>${practicesOpen ? renderStatementPracticePanel(statement) : ""}`;
+          }).join("")}</tbody>
+        </table></div>`;
+    }
+    const count = result && result.status === "ready" ? `<span class="source-node-panel-count">${result.rows.length}</span>` : "";
+    return `<tr class="source-node-panel-row table-active" data-classification-panel-for="${escapeHtml(row.Id)}">
+      <td colspan="${colspan}">
+        <div class="source-node-panel">
+          <div class="source-node-panel-head">
+            <div class="source-node-panel-heading"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><strong>Source Statements</strong>${count}<span class="source-node-panel-sub">mapped to ${escapeHtml(row.ClassificationName || "")}${row.ClassificationScheme ? ` &middot; ${escapeHtml(row.ClassificationScheme)}` : ""}</span></div>
+          </div>
+          ${body}
+        </div>
+      </td>
+    </tr>`;
+  }
+  function renderClassificationRows() {
+    if (!state.records.length) return `<tr><td colspan="${cmScreen.Columns.length + 1}" class="empty">No records found</td></tr>`;
+    return pageRows(state.records).map(row => {
+      const id = String(row.Id);
+      const open = state.classificationPanels.has(id);
+      const cells = cmScreen.Columns.map((column, index) => `<td>${index === 0 ? `<i class="fa-solid fa-chevron-down source-node-panel-caret classification-caret" aria-hidden="true"></i>` : ""}${cellValue(row, column)}</td>`).join("");
+      return `<tr class="source-node-row classification-row${open ? " is-panel-open" : ""}" data-classification-id="${escapeHtml(id)}" tabindex="0" aria-expanded="${open}" title="Click to ${open ? "hide" : "show"} the Source Statements mapped to this classification">${cells}<td>${actionMenu(row.Id)}</td></tr>${open ? renderClassificationStatementPanel(row) : ""}`;
+    }).join("");
+  }
+  function renderSourceNodeStatementPanel(row, depth) {
+    const colspan = cmScreen.Columns.length + 1;
+    const result = sourceNodeStatementsFor(row);
+    const addButton = permissions.has("ADD")
+      ? `<button type="button" class="button small source-node-panel-add" data-action="add-statement" data-id="${escapeHtml(row.Id)}"><i class="fa-solid fa-plus"></i> Add Source Statement</button>`
+      : "";
+    if (!result) queueMicrotask(() => ensureSourceNodeStatements(row.ReleaseId).catch(() => {}));
+    let body;
+    if (!result || result.status === "loading") {
+      body = `<div class="source-node-panel-state"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Loading source statements...</div>`;
+    } else if (result.status === "error") {
+      body = `<div class="source-node-panel-state is-error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ${escapeHtml(result.error)}</div>`;
+    } else if (!result.rows.length) {
+      body = `<div class="source-node-panel-state"><i class="fa-regular fa-file-lines" aria-hidden="true"></i> No source statements are filed directly under this node.</div>`;
+    } else {
+      body = `<div class="source-node-panel-scroll"><table class="source-node-statements">
+          <thead><tr><th>Reference</th><th>Title</th><th>Statement</th><th>Classification</th><th>Status</th><th><span class="visually-hidden">Open</span></th></tr></thead>
+          <tbody>${result.rows.map(statement => {
+            const text = statement.StatementText || "";
+            const viewUrl = appUrl(`/Repository/Statement?mode=view&id=${encodeURIComponent(statement.Id)}`);
+            const statementId = String(statement.Id);
+            const practicesOpen = state.statementPracticePanels.has(statementId);
+            return `<tr class="sns-row${practicesOpen ? " is-open" : ""}" data-sns-statement-id="${escapeHtml(statementId)}" tabindex="0" aria-expanded="${practicesOpen}" title="Click to ${practicesOpen ? "hide" : "show"} the Practices mapped to this statement">
+              <td class="sns-ref"><i class="fa-solid fa-chevron-right sns-caret" aria-hidden="true"></i>${escapeHtml(statement.StatementReference || "")}</td>
+              <td class="sns-title">${escapeHtml(statement.StatementTitle || "")}</td>
+              <td class="sns-text"><span title="${escapeHtml(text)}">${escapeHtml(text)}</span></td>
+              <td class="sns-class">${escapeHtml(statement.Classification || "")}</td>
+              <td>${badge(statement.Status || "")}</td>
+              <td class="sns-open"><a href="${viewUrl}" class="sns-open-link" title="View source statement" aria-label="View source statement ${escapeHtml(statement.StatementReference || "")}"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></td>
+            </tr>${practicesOpen ? renderStatementPracticePanel(statement) : ""}`;
+          }).join("")}</tbody>
+        </table></div>`;
+    }
+    const count = result && result.status === "ready"
+      ? `<span class="source-node-panel-count">${result.rows.length}</span>` : "";
+    return `<tr class="source-node-panel-row table-active" data-panel-for="${escapeHtml(row.Id)}">
+      <td colspan="${colspan}">
+        <div class="source-node-panel" style="--tree-depth:${depth}">
+          <div class="source-node-panel-head">
+            <div class="source-node-panel-heading"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><strong>Source Statements</strong>${count}<span class="source-node-panel-sub">under ${escapeHtml(row.Reference || "")}${row.Title ? ` &middot; ${escapeHtml(row.Title)}` : ""}</span></div>
+            ${addButton}
+          </div>
+          ${body}
+        </div>
+      </td>
+    </tr>`;
   }
   function renderFrameworkStatementRows() {
     const nodes = state.frameworkStatementNodes || [];
@@ -2908,13 +3416,18 @@
       && (!String(statement.StatementText || "").trim()
         || sameText(statement.StatementText, node.Description)
         || sameText(statement.StatementText, node.Title));
-    const statementRowMarkup = (statement, depth) => `<tr class="tree-row framework-statement-row" data-statement-id="${escapeHtml(statement.Id)}" data-tree-depth="${depth}">
-        <td><span class="tree-node statement-node" style="--tree-depth:${depth}"><span class="tree-toggle-spacer"></span><span class="tree-reference">${escapeHtml(statement.StatementReference || "")}</span></span></td>
+    // A click on a statement row opens the Practices mapped to it, directly
+    // below the row (same panel as Source Structure > statement).
+    const statementRowMarkup = (statement, depth) => {
+      const practicesOpen = state.statementPracticePanels.has(String(statement.Id));
+      return `<tr class="tree-row framework-statement-row${practicesOpen ? " is-practices-open" : ""}" data-statement-id="${escapeHtml(statement.Id)}" data-tree-depth="${depth}" tabindex="0" aria-expanded="${practicesOpen}" title="Click to ${practicesOpen ? "hide" : "show"} the Practices mapped to this statement">
+        <td><span class="tree-node statement-node" style="--tree-depth:${depth}"><span class="tree-toggle-spacer"></span><span class="tree-reference">${escapeHtml(statement.StatementReference || "")}</span><i class="fa-solid fa-chevron-down statement-practice-caret" aria-hidden="true"></i></span></td>
         <td><span class="tree-title" title="${escapeHtml(statement.StatementText || statement.StatementTitle || "")}">${escapeHtml(statement.StatementTitle || "")}</span></td>
         <td>${escapeHtml(statement.Classification || "")}</td>
         <td>${badge(statement.Status || "")}</td>
         <td>${actionMenu(statement.Id)}</td>
-      </tr>`;
+      </tr>${practicesOpen ? renderStatementPracticePanel(statement, { colspan: cmScreen.Columns.length + 1, rowClass: "statement-practice-row", depth }) : ""}`;
+    };
     const search = document.querySelector("#search")?.value.trim().toLowerCase() || "";
     const matchedNodeIds = new Set();
     if (search) {
@@ -3340,8 +3853,9 @@
     if (cmScreen.Key === "obligation-mappings") return renderObligationMappingsRows();
     if (cmScreen.Key === "change-management") return renderChangeManagementRows();
     if (cmScreen.Key === "audit-trace") return renderAuditRows();
+    if (cmScreen.Key === "statement-classifications") return renderClassificationRows();
     if (!state.records.length) { if (!isServerPaged()) state.gridTotal = 0; return `<tr><td colspan="${cmScreen.Columns.length + 1}" class="empty">No records found</td></tr>`; }
-    return pageRows(state.records).map(row => `<tr${cmScreen.Key === "authorities" ? ` class="drill-down-row" data-authority-id="${row.Id}" title="View regulatory artifacts" tabindex="0" role="link" aria-label="View regulatory artifacts under ${escapeHtml(row.Name)}"` : cmScreen.Key === "artifacts" ? ` class="drill-down-row" data-artifact-id="${row.Id}" title="View releases" tabindex="0" role="link" aria-label="View releases under ${escapeHtml(row.Code)}"` : cmScreen.Key === "releases" ? ` class="drill-down-row" data-release-id="${row.Id}" title="View framework source structure" tabindex="0" role="link" aria-label="View framework source structure under ${escapeHtml(row.Version)}"` : ""}>${cmScreen.Columns.map(column => `<td>${cellValue(row, column)}</td>`).join("")}<td>${actionMenu(row.Id)}</td></tr>`).join("");
+    return pageRows(state.records).map(row => `<tr${cmScreen.Key === "authorities" ? ` class="drill-down-row" data-authority-id="${row.Id}" title="View regulatory artifacts" tabindex="0" role="link" aria-label="View regulatory artifacts under ${escapeHtml(row.Name)}"` : cmScreen.Key === "artifacts" ? ` class="drill-down-row" data-artifact-id="${row.Id}" title="View releases" tabindex="0" role="link" aria-label="View releases under ${escapeHtml(row.Code)}"` : cmScreen.Key === "releases" ? ` class="drill-down-row" data-release-id="${row.Id}" title="View framework source structure" tabindex="0" role="link" aria-label="View framework source structure under ${escapeHtml(row.Version)}"` : cmScreen.Key === "requirements" ? ` class="drill-down-row" data-practice-row-id="${row.Id}" title="View practice" tabindex="0" role="link" aria-label="View practice ${escapeHtml(row.Code || row.Name || "")}"` : ""}>${cmScreen.Columns.map(column => `<td>${cellValue(row, column)}</td>`).join("")}<td>${actionMenu(row.Id)}</td></tr>`).join("");
   }
   function auditGroups() {
     const groups = new Map();
@@ -3755,10 +4269,22 @@
   async function load() {
     closeMenus();
     const loadVersion = ++state.loadVersion;
+    state.sourceNodeStatements.clear();
+    state.statementPractices.clear();
+    state.practiceDetails.clear();
     rows.innerHTML = `<tr><td colspan="${cmScreen.Columns.length + 1}" class="empty">Loading...</td></tr>`;
     const search = encodeURIComponent(document.querySelector("#search").value), status = encodeURIComponent(document.querySelector("#status").value), authorityId = encodeURIComponent(authoritySelect.value), artifactId = encodeURIComponent(artifactSelect.value), releaseId = encodeURIComponent(releaseSelect.value), code = encodeURIComponent(state.navigationCode);
     const changeModule = encodeURIComponent(changeModuleSelect?.value || "");
     const changeActionType = encodeURIComponent(changeActionTypeSelect?.value || "");
+    if (isSingleReleaseArea() && !releaseSelect.value) {
+      // A blank release would make the API return every release.
+      state.records = [];
+      state.frameworkStatementNodes = [];
+      state.gridTotal = 0;
+      rows.innerHTML = `<tr><td colspan="${cmScreen.Columns.length + 1}" class="empty">No release is available for the selected Authority and Artifact.</td></tr>`;
+      updateGridPager();
+      return;
+    }
     try {
       if (statementScopedAreas.has(cmScreen.Key)) {
         const [nodes, statements, obligations] = await Promise.all([
@@ -3891,7 +4417,7 @@
   function populateAuthorityFilter() {
     authoritySelect.hidden = !authorityFilteredAreas.has(cmScreen.Key);
     const authorityHasContext = ["Authority","Artifact","Release"].includes(state.navigationContext?.filterType);
-    authoritySelect.innerHTML = `${authorityHasContext ? "" : `<option value="">All authorities</option>`}${(state.lookups.authorities || []).map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("")}`;
+    authoritySelect.innerHTML = `${authorityHasContext || isSingleReleaseArea() ? "" : `<option value="">All authorities</option>`}${(state.lookups.authorities || []).map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("")}`;
     if (state.navigationContext?.filterType === "Authority") authoritySelect.value = String(state.navigationContext.filterId || "");
     else if (state.navigationContext?.filterType === "Artifact") authoritySelect.value = artifactAuthorityId(state.navigationContext.filterId);
     else if (state.navigationContext?.filterType === "Release") authoritySelect.value = releaseAuthorityId();
@@ -3899,24 +4425,33 @@
     // trip. On the first render fall back to the id the URL carried.
     else authoritySelect.value = seedingFilters ? filterSeed.authorityId : "";
     if (authoritySelect.value && !Array.from(authoritySelect.options).some(option => option.value === authoritySelect.value)) authoritySelect.value = "";
+    if (!authoritySelect.value) authoritySelect.value = defaultFilterValue(authoritySelect);
     updateArtifactContext();
   }
   function populateArtifactFilter() {
     artifactSelect.hidden = !artifactFilterAreas.has(cmScreen.Key);
-    artifactSelect.innerHTML = `<option value="">All artifacts</option>${filteredArtifacts().map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("")}`;
+    const artifactOptions = filteredArtifacts().map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("");
+    artifactSelect.innerHTML = isSingleReleaseArea()
+      ? (artifactOptions || `<option value="">No artifacts</option>`)
+      : `<option value="">All artifacts</option>${artifactOptions}`;
     if (state.navigationContext?.filterType === "Artifact") artifactSelect.value = String(state.navigationContext.filterId || "");
     else if (state.navigationContext?.filterType === "Release") artifactSelect.value = releaseArtifactId();
     else artifactSelect.value = seedingFilters ? filterSeed.artifactId : "";
     if (artifactSelect.value && !Array.from(artifactSelect.options).some(option => option.value === artifactSelect.value)) artifactSelect.value = "";
+    if (!artifactSelect.value) artifactSelect.value = defaultFilterValue(artifactSelect);
     updateReleaseContext();
   }
   function populateReleaseFilter() {
     releaseSelect.hidden = !releaseFilterAreas.has(cmScreen.Key);
     const releaseHasContext = state.navigationContext?.filterType === "Release";
-    releaseSelect.innerHTML = `<option value="">All releases</option>${filteredReleases().map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("")}`;
+    const releaseOptions = filteredReleases().map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("");
+    releaseSelect.innerHTML = isSingleReleaseArea()
+      ? (releaseOptions || `<option value="">No releases</option>`)
+      : `<option value="">All releases</option>${releaseOptions}`;
     releaseSelect.value = releaseHasContext ? String(state.navigationContext.filterId || "")
                                             : (seedingFilters ? filterSeed.releaseId : "");
     if (releaseSelect.value && !Array.from(releaseSelect.options).some(option => option.value === releaseSelect.value)) releaseSelect.value = "";
+    if (!releaseSelect.value) releaseSelect.value = defaultFilterValue(releaseSelect);
     updateSourceStructureContext();
   }
   function updateFrameworkStatementContext() {
@@ -3944,7 +4479,9 @@
     if (changeModuleSelect) changeModuleSelect.value = "";
     if (changeActionTypeSelect) changeActionTypeSelect.value = "";
     if (!state.navigationContext) {
-      authoritySelect.value = "";
+      authoritySelect.value = defaultFilterValue(authoritySelect);
+      artifactSelect.value = "";
+      releaseSelect.value = "";
       populateArtifactFilter();
       populateReleaseFilter();
       persistFilters();
@@ -3962,9 +4499,9 @@
       persistFilters();
     } else if (artifactFilterAreas.has(cmScreen.Key)) {
       populateArtifactFilter();
-      artifactSelect.value = "";
+      artifactSelect.value = defaultFilterValue(artifactSelect);
       populateReleaseFilter();
-      releaseSelect.value = "";
+      releaseSelect.value = defaultFilterValue(releaseSelect);
       updateSourceStructureContext();
       updateFrameworkStatementContext();
       persistFilters();
@@ -3979,7 +4516,7 @@
     state.navigationContext = null;
     if (releaseFilterAreas.has(cmScreen.Key)) {
       populateReleaseFilter();
-      releaseSelect.value = "";
+      releaseSelect.value = defaultFilterValue(releaseSelect);
       updateSourceStructureContext();
       updateFrameworkStatementContext();
       persistFilters();
@@ -4261,6 +4798,11 @@
       openObligationDetailsPanel(obligationLink.dataset.obligationView);
       return;
     }
+    const practiceItem = event.target.closest("li[data-practice-detail]");
+    if (practiceItem && (cmScreen.Key === "source-structure" || cmScreen.Key === "framework-statements" || cmScreen.Key === "statement-classifications")) {
+      openPracticeDetails(practiceItem.dataset.practiceStatement, practiceItem.dataset.practiceDetail);
+      return;
+    }
     const button = event.target.closest("[data-action]");
     if (!button) {
       const toggle = event.target.closest("[data-tree-toggle]");
@@ -4270,6 +4812,44 @@
         rows.innerHTML = renderRows();
         updateGridPager();
         return;
+      }
+      if (cmScreen.Key === "framework-statements") {
+        const statementRow = event.target.closest("tr.framework-statement-row");
+        if (statementRow && !event.target.closest("a, button, input, select, textarea, .row-actions")) {
+          toggleStatementPractices(statementRow.dataset.statementId);
+          return;
+        }
+      }
+      if (cmScreen.Key === "source-structure") {
+        const statementRow = event.target.closest("tr.sns-row");
+        if (statementRow && !event.target.closest("a, button, input, select, textarea")) {
+          toggleStatementPractices(statementRow.dataset.snsStatementId);
+          return;
+        }
+        const nodeRow = event.target.closest("tr.source-node-row");
+        if (nodeRow && !event.target.closest("a, button, input, select, textarea, .row-actions")) {
+          toggleSourceNodePanel(nodeRow.dataset.treeNodeId);
+          return;
+        }
+      }
+      if (cmScreen.Key === "statement-classifications") {
+        const statementRow = event.target.closest("tr.sns-row");
+        if (statementRow && !event.target.closest("a, button, input, select, textarea")) {
+          toggleStatementPractices(statementRow.dataset.snsStatementId);
+          return;
+        }
+        const classificationRow = event.target.closest("tr[data-classification-id]");
+        if (classificationRow && !event.target.closest("a, button, input, select, textarea, .row-actions")) {
+          toggleClassificationPanel(classificationRow.dataset.classificationId);
+          return;
+        }
+      }
+      if (cmScreen.Key === "requirements") {
+        const practiceRow = event.target.closest("tr[data-practice-row-id]");
+        if (practiceRow && !event.target.closest("a, button, input, select, textarea, .row-actions")) {
+          openForm("view", Number(practiceRow.dataset.practiceRowId)).catch?.(error => alert(error.message));
+          return;
+        }
       }
       const authorityRow = event.target.closest("[data-authority-id]");
       if (authorityRow && cmScreen.Key === "authorities") drillDownToArtifacts(state.records.find(row => String(row.Id) === authorityRow.dataset.authorityId) || {}).catch(error => alert(error.message));
@@ -4285,6 +4865,41 @@
   window.addEventListener("scroll", () => document.querySelectorAll("[data-checkbox-combo].open").forEach(positionCheckboxCombo), true);
   rows.addEventListener("keydown", event => {
     if (event.key !== "Enter" && event.key !== " ") return;
+    if ((cmScreen.Key === "source-structure" || cmScreen.Key === "framework-statements" || cmScreen.Key === "statement-classifications") && event.target.matches?.("li[data-practice-detail]")) {
+      event.preventDefault();
+      openPracticeDetails(event.target.dataset.practiceStatement, event.target.dataset.practiceDetail);
+      return;
+    }
+    if (cmScreen.Key === "statement-classifications" && event.target.matches?.("tr.sns-row")) {
+      event.preventDefault();
+      toggleStatementPractices(event.target.dataset.snsStatementId);
+      return;
+    }
+    if (cmScreen.Key === "statement-classifications" && event.target.matches?.("tr[data-classification-id]")) {
+      event.preventDefault();
+      toggleClassificationPanel(event.target.dataset.classificationId);
+      return;
+    }
+    if (cmScreen.Key === "requirements" && event.target.matches?.("tr[data-practice-row-id]")) {
+      event.preventDefault();
+      openForm("view", Number(event.target.dataset.practiceRowId))?.catch?.(error => alert(error.message));
+      return;
+    }
+    if (cmScreen.Key === "framework-statements" && event.target.matches?.("tr.framework-statement-row")) {
+      event.preventDefault();
+      toggleStatementPractices(event.target.dataset.statementId);
+      return;
+    }
+    if (cmScreen.Key === "source-structure" && event.target.matches?.("tr.sns-row")) {
+      event.preventDefault();
+      toggleStatementPractices(event.target.dataset.snsStatementId);
+      return;
+    }
+    if (cmScreen.Key === "source-structure" && event.target.matches?.("tr.source-node-row")) {
+      event.preventDefault();
+      toggleSourceNodePanel(event.target.dataset.treeNodeId);
+      return;
+    }
     const authorityRow = event.target.closest("[data-authority-id]");
     const artifactRow = event.target.closest("[data-artifact-id]");
     const releaseRow = event.target.closest("[data-release-id]");

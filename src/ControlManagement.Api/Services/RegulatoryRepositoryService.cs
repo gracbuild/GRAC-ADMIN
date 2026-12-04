@@ -160,9 +160,21 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
         "statement-practice-options"
     };
 
+    // Framework Repository Dashboard (092) -- per-framework (release) counts of
+    // Controls (source statements), Practices and Obligations for the
+    // Repository landing page.  Read-only; served by its own procedure
+    // dbo.cm_get_framework_dashboard so cm_get_repository stays untouched.
+    // ManageAsync does not consult this set: there is nothing to write.
+    private static readonly HashSet<string> FrameworkDashboardEntities = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "framework-dashboard"
+    };
+
     public async Task<RepositoryResult> QueryAsync(RepositoryQuery request, CancellationToken cancellationToken)
     {
-        var procedure = IsAssuranceRuntime(request.EntityType)
+        var procedure = IsFrameworkDashboard(request.EntityType)
+            ? "dbo.cm_get_framework_dashboard"
+            : IsAssuranceRuntime(request.EntityType)
             ? "dbo.cm_get_assurance_runtime"
             : IsObligationTaxonomy(request.EntityType)
                 ? "dbo.cm_get_obligation_taxonomy"
@@ -247,6 +259,9 @@ public sealed class RegulatoryRepositoryService(IConfiguration configuration, IL
 
     private static bool IsObligationStatementMap(string entityType) =>
         ObligationStatementMapEntities.Contains(entityType);
+
+    private static bool IsFrameworkDashboard(string entityType) =>
+        FrameworkDashboardEntities.Contains(entityType);
 
     private async Task<RepositoryResult> ExecuteAsync(string procedure, string entityType, string action, int? id,
         string search, string status, string payload, string enteredBy, int? page, int? pageSize, CancellationToken cancellationToken)

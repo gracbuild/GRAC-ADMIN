@@ -80,7 +80,12 @@ public sealed class RepositoryController(
         // (Statement -> Practice) pairs the picker offers.  Read-only;
         // aliased to 'obligations' below, because unlike 087 this one IS
         // read from the Obligation Master, which already requires VIEW there.
-        "statement-practice-options"
+        "statement-practice-options",
+        // Framework Repository Dashboard (092) - per-framework counts of
+        // Controls, Practices and Obligations for the Repository landing
+        // page.  Read-only; aliased to 'releases' below (a framework is a
+        // release) and refused by Manage.
+        "framework-dashboard"
     };
 
     // Obligation taxonomy entity types alias to the 'obligations' permission
@@ -180,6 +185,10 @@ public sealed class RepositoryController(
     public Task<IActionResult> Manage([FromBody] EncryptedRequest envelope, CancellationToken cancellationToken) =>
         ExecuteAsync(envelope, null, async (request, principal) =>
         {
+            // 092: the framework dashboard is a read; there is nothing to manage.
+            if (request.EntityType.Equals("framework-dashboard", StringComparison.OrdinalIgnoreCase))
+                return new RepositoryResult(false, "The framework dashboard is read-only.");
+
             var action = request.Action.Equals("APPROVE", StringComparison.OrdinalIgnoreCase)
                 ? "APPROVE"
                 : request.Action.Equals("REJECT", StringComparison.OrdinalIgnoreCase) || request.Action.Equals("SEND_BACK", StringComparison.OrdinalIgnoreCase)
@@ -286,6 +295,10 @@ public sealed class RepositoryController(
                         // Obligations, which is the opposite of the intent.
                         : request.EntityType.Equals("statement-practice-obligations", StringComparison.OrdinalIgnoreCase)
                             ? "framework-statements"
+                            // 092: the framework dashboard lists releases with
+                            // their counts, so it is gated on Releases VIEW.
+                            : request.EntityType.Equals("framework-dashboard", StringComparison.OrdinalIgnoreCase)
+                                ? "releases"
                             : ObligationTaxonomyPermissionAliases.Contains(request.EntityType)
                                 ? "obligations"
                                 : request.EntityType;

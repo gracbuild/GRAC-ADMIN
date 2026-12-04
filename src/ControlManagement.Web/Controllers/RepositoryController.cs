@@ -19,7 +19,16 @@ public sealed class RepositoryController(PermissionPolicy permissionPolicy, Cont
         ViewBag.MenuItems = menuItems;
         ViewBag.UserName = HttpContext.Session.GetString(SessionIdentity.UserNameKey) ?? UserLoginId();
         ViewBag.CanViewAudit = permissionPolicy.IsAllowed(Roles(), "audit-trace", "VIEW");
-        if (string.IsNullOrWhiteSpace(areaKey)) return View("Dashboard");
+        if (string.IsNullOrWhiteSpace(areaKey))
+        {
+            // 092: the framework dashboard reads 'framework-dashboard', gated
+            // on Releases VIEW in the gateway and the API.  Hide the panel
+            // rather than render one that can only 403.
+            ViewBag.CanViewFrameworkDashboard = permissionPolicy.IsAllowed(roles, "releases", "VIEW");
+            ViewBag.CanViewSourceStructure = permissionPolicy.IsAllowed(roles, "releases", "VIEW")
+                && permissionPolicy.IsAllowed(roles, "source-structure", "VIEW");
+            return View("Dashboard");
+        }
         var screen = RepositoryScreen.All.FirstOrDefault(x => x.Key.Equals(areaKey, StringComparison.OrdinalIgnoreCase));
         if (screen is null) return NotFound();
         if (!permissionPolicy.IsAllowed(Roles(), screen.Key, "VIEW")) return Forbid();

@@ -29,16 +29,16 @@ public sealed class BulkUploadController(
     // Areas the uploader can write to; the caller must hold ADD on every one.
     private static readonly string[] GatedAreas =
     [
-        "authorities", "artifacts", "releases", "source-structure",
+        "authorities", "artifacts", "releases", "statement-classifications", "source-structure",
         "framework-statements", "requirements", "obligations",
         "source-control-mappings", "obligation-mappings"
     ];
 
     [HttpGet("template")]
-    public IActionResult Template()
+    public async Task<IActionResult> Template(CancellationToken cancellationToken)
     {
         if (!Authorize(out _, out var reason)) return reason;
-        var bytes = bulkUpload.BuildTemplate();
+        var bytes = await bulkUpload.BuildTemplateAsync(cancellationToken);
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "control-management-bulk-upload-template.xlsx");
     }
 
